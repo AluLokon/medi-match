@@ -48,23 +48,41 @@ body.landing .hdr{background:transparent;border:0;position:static}
 .userlinks span{cursor:pointer;text-decoration:underline}
 @media(max-width:1250px){.stepper .lbl{display:none}.stepper .step.on .lbl{display:inline}}
 @media(max-width:820px){.stepper{display:none}.hdr .wrap{min-height:64px}}
-/* landing */
-.hero{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:center;padding:34px 0 40px}
-.eyebrow{display:inline-flex;align-items:center;gap:10px;border:1px solid #bfe6ef;background:#f2fbfe;border-radius:99px;padding:9px 18px;font-family:var(--mono);font-size:12px;letter-spacing:.32em;color:#0b4b66;margin-bottom:26px}
-.eyebrow:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--cyan)}
-h1.hero-h{font-family:var(--serif);font-weight:700;font-size:clamp(44px,6.4vw,84px);line-height:1.04;margin:0;color:var(--navy);letter-spacing:-.02em}
-h1.hero-h em{font-style:italic;font-weight:600;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-.lead{font-size:20px;line-height:1.75;color:var(--muted);margin:28px 0;max-width:620px} .lead b{color:var(--ink)}
-.cta{display:flex;align-items:center;gap:22px;flex-wrap:wrap} .cta small{color:var(--muted);display:flex;gap:8px;align-items:center}
-.stats{display:flex;gap:60px;border-top:1px solid var(--line);margin-top:44px;padding-top:26px;max-width:640px}
-.stats b{font-family:var(--serif);font-size:40px;display:block;color:var(--navy)} .stats span{color:var(--muted);font-size:14px}
-.hero-visual{position:relative;isolation:isolate;min-width:0}
-.hero-visual::before{content:"";position:absolute;inset:8% 4%;z-index:-1;border-radius:40px;background:radial-gradient(ellipse at center,rgba(82,157,255,.22),rgba(124,107,214,.10) 48%,transparent 72%);filter:blur(18px)}
-.hero-visual img{display:block;width:100%;height:auto;max-height:680px;object-fit:contain;border-radius:26px;box-shadow:0 28px 70px -35px rgba(7,26,75,.35)}
-.howto{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;padding:56px 0 24px;border-top:1px solid var(--line);margin-top:30px}
-.howto .n{font-family:var(--mono);color:var(--cyan);font-size:13px;margin-right:8px} .howto h4{display:flex;align-items:center;font-size:17px;margin:0 0 8px} .howto p{color:var(--muted);margin:0;line-height:1.55}
-.foot{padding:28px 0 40px;color:var(--muted);font-size:13.5px}
-@media(max-width:960px){.hero{grid-template-columns:1fr}.floating{left:12px}.howto{grid-template-columns:1fr 1fr}.stats{gap:28px}}
+/* landing — premium editorial hero */
+body.landing{background:radial-gradient(700px 460px at 88% 12%,rgba(175,226,245,.38),transparent 68%),radial-gradient(620px 420px at 4% 72%,rgba(220,215,255,.28),transparent 70%),#fbfcff}
+body.landing .hdr{background:rgba(251,252,255,.78);backdrop-filter:blur(18px);border-bottom:1px solid rgba(220,229,241,.72)}
+.hero{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(420px,.98fr);gap:clamp(34px,5vw,76px);align-items:center;padding:clamp(46px,6vw,78px) 0 62px;min-height:650px}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;border:1px solid #c8eaf0;background:rgba(239,251,253,.9);border-radius:99px;padding:10px 17px;font-family:var(--mono);font-size:11px;letter-spacing:.25em;color:#176078;margin-bottom:27px;box-shadow:0 5px 18px rgba(21,146,177,.06)}
+.eyebrow:before{content:"";width:7px;height:7px;border-radius:50%;background:#12b8c9;box-shadow:0 0 0 4px rgba(18,184,201,.12)}
+h1.hero-h{font-family:var(--serif);font-weight:700;font-size:clamp(48px,5.55vw,78px);line-height:1.02;margin:0;color:#0a1d49;letter-spacing:-.045em;max-width:720px}
+h1.hero-h em{font-style:italic;font-weight:600;background:linear-gradient(105deg,#09a9c4 4%,#438fca 48%,#8270d8 95%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:clamp(17px,1.35vw,19px);line-height:1.72;color:#63718a;margin:25px 0 27px;max-width:590px}.lead b{color:#13284e;font-weight:700}
+.cta{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.cta small{color:#73809a;display:flex;gap:8px;align-items:center;font-size:12.5px}
+.btn.primary{background:linear-gradient(110deg,#102b69,#087f9d 70%,#13a9b8);box-shadow:0 13px 30px -13px rgba(8,115,151,.72);border-radius:14px;padding:15px 24px}.btn.primary:hover{transform:translateY(-2px);box-shadow:0 17px 34px -13px rgba(8,115,151,.78)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border:0;margin-top:40px;padding:0;max-width:610px}
+.stats>div{padding:15px 16px;border:1px solid #e4eaf3;border-radius:16px;background:rgba(255,255,255,.76);box-shadow:0 8px 24px rgba(18,42,85,.035)}
+.stats b{font-family:var(--serif);font-size:32px;line-height:1.1;display:block;color:#102858;margin-bottom:5px}.stats span{color:#74819a;font-size:12px;line-height:1.35;display:block}
+.hero-visual{position:relative;isolation:isolate;min-width:0;min-height:520px;display:grid;place-items:center}
+.hero-visual:before{content:"";position:absolute;width:82%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 42% 38%,rgba(120,216,231,.3),rgba(154,148,232,.18) 48%,rgba(255,255,255,0) 72%);filter:blur(12px);z-index:-2}
+.hero-visual:after{content:"";position:absolute;inset:8% 2%;border:1px solid rgba(169,199,226,.34);border-radius:38px;transform:rotate(-5deg);z-index:-1}
+.hero-art{position:relative;width:min(100%,570px);min-height:500px;border-radius:34px;overflow:hidden;background:linear-gradient(145deg,#0a1c4a 0%,#102e68 55%,#164d76 100%);box-shadow:0 34px 80px -36px rgba(8,30,76,.58);padding:27px;color:#fff;isolation:isolate}
+.hero-art:before,.hero-art:after{content:"";position:absolute;border-radius:50%;pointer-events:none;z-index:-1}.hero-art:before{width:360px;height:360px;right:-110px;top:-130px;background:radial-gradient(circle,rgba(39,198,220,.27),transparent 68%)}.hero-art:after{width:340px;height:340px;left:-150px;bottom:-190px;background:radial-gradient(circle,rgba(134,115,228,.3),transparent 70%)}
+.art-top{display:flex;justify-content:space-between;align-items:center;gap:12px;font:10px var(--mono);letter-spacing:.2em;color:#a8c1e7;text-transform:uppercase}.art-live{display:inline-flex;align-items:center;gap:7px;color:#7de7df;letter-spacing:.13em}.art-live:before{content:"";width:6px;height:6px;background:#55e0cf;border-radius:50%;box-shadow:0 0 0 4px rgba(85,224,207,.12)}
+.art-center{position:relative;display:grid;place-items:center;height:320px;margin:8px 0 4px}.art-orbit{position:absolute;width:285px;height:285px;border:1px solid rgba(154,199,240,.22);border-radius:50%;box-shadow:0 0 0 28px rgba(147,192,231,.035),0 0 0 58px rgba(147,192,231,.025)}
+.art-orbit:before,.art-orbit:after{content:"";position:absolute;inset:25px;border:1px dashed rgba(139,210,231,.22);border-radius:50%;transform:rotate(55deg) scaleX(.48)}
+.art-orbit:after{transform:rotate(-55deg) scaleX(.48)}
+.dna-svg{position:relative;width:220px;height:300px;filter:drop-shadow(0 12px 22px rgba(36,207,225,.2));animation:dnaFloat 6s ease-in-out infinite}
+@keyframes dnaFloat{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-9px) rotate(3deg)}}
+.art-chip{position:absolute;border:1px solid rgba(179,216,246,.24);background:rgba(255,255,255,.09);backdrop-filter:blur(12px);border-radius:15px;padding:12px 15px;box-shadow:0 12px 28px rgba(0,0,0,.12)}.art-chip small{display:block;color:#a9c4e7;font:9px var(--mono);letter-spacing:.14em;text-transform:uppercase;margin-bottom:5px}.art-chip b{font-size:14px;font-weight:600;color:#fff}.art-chip.left{left:0;top:58px}.art-chip.right{right:0;bottom:48px}.art-chip .cyan{color:#6ee4e4}
+.art-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:18px;border-top:1px solid rgba(255,255,255,.14)}.art-bottom strong{font-size:14px;display:block}.art-bottom span{font-size:11px;color:#a9bfdf}.art-icon{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#1c9fbd,#7a76d9);display:grid;place-items:center;font-size:20px;box-shadow:0 8px 20px rgba(0,0,0,.16)}
+.howto{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:38px 0 26px;border-top:1px solid #e5eaf2;margin-top:6px}
+.howto>div{padding:21px 19px;border:1px solid #e6ebf3;border-radius:18px;background:rgba(255,255,255,.75);box-shadow:0 8px 24px rgba(18,42,85,.03)}
+.howto .n{font-family:var(--mono);color:#0ba8bd;font-size:11px;margin-right:9px;letter-spacing:.08em}.howto h4{display:flex;align-items:center;font-size:15px;margin:0 0 10px;color:#13284e}.howto p{color:#718099;margin:0;line-height:1.6;font-size:13.5px}
+.foot{padding:25px 0 42px;color:#8390a5;font-size:12.5px}
+@media(max-width:1080px){.hero{grid-template-columns:1fr 1fr;gap:26px}.hero-visual{min-height:460px}.hero-art{min-height:460px;padding:22px}.art-center{height:285px}.dna-svg{height:270px}.art-orbit{width:245px;height:245px}}
+@media(max-width:820px){.hero{grid-template-columns:1fr;padding:38px 0 42px;min-height:0}.hero-visual{min-height:460px}.hero-art{width:min(100%,560px)}.howto{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.wrap{padding:0 19px}.hero{padding-top:30px}.eyebrow{font-size:9px;letter-spacing:.18em}.hero-visual{min-height:390px}.hero-art{min-height:390px;padding:18px;border-radius:25px}.art-center{height:230px}.dna-svg{height:225px;width:170px}.art-orbit{width:205px;height:205px}.art-chip{padding:9px 11px}.art-chip.left{top:34px}.art-chip.right{bottom:24px}.art-chip b{font-size:11px}.art-chip small{font-size:8px}.art-bottom strong{font-size:12px}.stats{gap:7px}.stats>div{padding:12px 10px}.stats b{font-size:26px}.stats span{font-size:10px}.howto{grid-template-columns:1fr;gap:10px}.cta{gap:12px}}
+@media(prefers-reduced-motion:reduce){.dna-svg{animation:none}.btn{transition:none}}
 /* app pages */
 .page{padding:48px 0 70px}
 .kicker{font-family:var(--mono);font-size:12.5px;letter-spacing:.3em;color:var(--cyan);margin-bottom:14px}
@@ -221,16 +239,37 @@ function home() {
    <section class="hero"><div>
      <div class="eyebrow">YOUR DNA, YOUR DRUG.</div>
      <h1 class="hero-h">Personalized Medicine.<br><em>A Healthier Tomorrow.</em></h1>
-     <p class="lead">MEDI-MATCH AI brings together <b>pharmacogenomics</b>, how genes shape the way your body handles medicines, and <b>AI-assisted explanations</b> to show how a patient's CYP2C19 profile may influence their medication response.</p>
+     <p class="lead">MEDI-MATCH AI brings together <b>pharmacogenomics</b>, how genes shape the way your body handles medicines, and <b>AI-assisted explanations</b> to make genetic profiles and medication-response science easier to understand. Drug-specific guidance is currently limited to supported CYP2C19 rules.</p>
      <div class="cta"><button class="btn primary" id="start">Start Patient Assessment →</button><small>🛡 Free account · Guideline-based (CPIC) · Educational only</small></div>
      <div class="stats"><div><b>${c.genotypes.length}</b><span>CYP2C19 genotypes</span></div><div><b>${c.medications.filter(m=>m.enabled).length}</b><span>Verified medications</span></div><div><b>${c.phenotypes.length}</b><span>Metabolizer phenotypes</span></div></div>
    </div>
-   <div class="hero-visual">
-     <img src="/hero-medical.png" alt="Medi-Match pharmacogenomics illustration showing DNA, a medical shield and medicine capsules" loading="eager" fetchpriority="high">
+   <div class="hero-visual" aria-label="Pharmacogenomics visual showing a DNA double helix and connected genetic insights">
+     <div class="hero-art">
+       <div class="art-top"><span>MEDI-MATCH · GENETIC INSIGHTS</span><span class="art-live">SCIENCE IN FOCUS</span></div>
+       <div class="art-center">
+         <div class="art-orbit"></div>
+         <div class="art-chip left"><small>01 · Gene profile</small><b>CYP<span class="cyan">2C19</span></b></div>
+         <svg class="dna-svg" viewBox="0 0 220 300" role="img" aria-label="Illustrated DNA double helix">
+           <defs>
+             <linearGradient id="strandA" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#62e7ed"/><stop offset="1" stop-color="#54a8ee"/></linearGradient>
+             <linearGradient id="strandB" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b7a4ff"/><stop offset="1" stop-color="#6f78df"/></linearGradient>
+             <linearGradient id="rung" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#66e4e7"/><stop offset="1" stop-color="#a99af5"/></linearGradient>
+           </defs>
+           <path d="M45 8 C190 55 30 95 175 145 S30 235 175 292" fill="none" stroke="url(#strandA)" stroke-width="8" stroke-linecap="round"/>
+           <path d="M175 8 C30 55 190 95 45 145 S190 235 45 292" fill="none" stroke="url(#strandB)" stroke-width="8" stroke-linecap="round"/>
+           <g stroke="url(#rung)" stroke-width="3.2" stroke-linecap="round" opacity=".9">
+             <path d="M67 20 L153 20 M98 43 L122 43 M137 67 L83 67 M151 91 L69 91 M129 115 L91 115 M83 139 L137 139 M68 163 L152 163 M91 187 L129 187 M137 211 L83 211 M151 235 L69 235 M120 259 L100 259 M68 282 L152 282"/>
+           </g>
+           <g fill="#d8fbff"><circle cx="45" cy="8" r="5"/><circle cx="175" cy="145" r="5"/><circle cx="45" cy="292" r="5"/></g>
+         </svg>
+         <div class="art-chip right"><small>02 · Clearer understanding</small><b><span class="cyan">Gene</span> → Function → Response</b></div>
+       </div>
+       <div class="art-bottom"><div style="display:flex;align-items:center;gap:12px"><div class="art-icon">✧</div><div><strong>Personalized pharmacogenomics</strong><span>Guideline-led · Educational insights</span></div></div><span class="mono" style="font-size:10px;color:#83a7d1">01 / 03</span></div>
+     </div>
    </div></section>
    <section class="howto">
      <div><h4><span class="n">01</span>Register patient</h4><p>Capture age, sex and condition with consent.</p></div>
-     <div><h4><span class="n">02</span>Genetic profile</h4><p>Select a CYP2C19 genotype and see its metabolizer status.</p></div>
+     <div><h4><span class="n">02</span>Genetic profile</h4><p>Explore supported CYP2C19, CYP2D6 and CYP2C9 genotype/phenotype modules.</p></div>
      <div><h4><span class="n">03</span>AI analysis</h4><p>A rule engine applies the guideline, then AI explains it in plain language.</p></div>
      <div><h4><span class="n">04</span>Personal report</h4><p>Review the result and save a clinician-ready PDF.</p></div>
    </section>
