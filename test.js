@@ -62,7 +62,7 @@ test('unsupported drug, genotype and missing data are not given recommendations'
 });
 
 test('full flow through the API', async (t) => {
-  delete process.env.ANTHROPIC_API_KEY;
+  process.env.GEMINI_API_KEY = '';
   const server = createApp(':memory:');
   await new Promise((r) => server.listen(0, r));
   const base = `http://localhost:${server.address().port}`;
