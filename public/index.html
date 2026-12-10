@@ -327,7 +327,7 @@ function patientStep() {
       <div class="fr c2"><div><label class="f">Medical condition (optional)</label><input type="text" id="cond" list="conds" placeholder="Type or choose a condition" value="${esc(f.condition)}" maxlength="120"><datalist id="conds">${CONDITIONS.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
       <div><label class="f">Medication to evaluate</label><select id="med">${state.config.medications.map(m=>`<option value="${esc(m.name)}" ${m.enabled?'':'disabled'} ${f.medication===m.name?'selected':''}>${esc(m.name)} · ${esc(m.detail)}${m.enabled?'':' (not available yet)'}</option>`).join('')}</select></div></div>
       <div id="medwhy" style="color:var(--muted);font-size:14px;margin:-6px 0 14px">Greyed-out medicines have no verified single-gene CPIC rule yet: ${state.config.medications.filter(m=>!m.enabled).map(m=>esc(m.name)+' ('+esc(m.reason)+')').join(' ')}</div>
-      ${editing?'':`<label class="consent"><input type="checkbox" id="consent" ${f.consent?'checked':''}><span>I consent to saving this information, including genetic results, to run an educational assessment. I can delete it at any time from History.</span></label>`}
+      ${editing?'':`<label class="consent"><input type="checkbox" id="consent" ${f.consent?'checked':''}><span>I confirm that the patient has provided informed consent for their health and genetic information to be used in this assessment. I am authorized to enter this information on the patient's behalf.</span></label>`}
     </div>
     <div class="err" id="err"></div>
     <div class="actions"><span></span><button class="btn primary" id="next">Continue to genetic profile →</button></div>
