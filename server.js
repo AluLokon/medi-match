@@ -190,6 +190,12 @@ if (!response.ok) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end(fs.readFileSync(path.join(__dirname, 'public', 'index.html')));
     }
+    if (req.method === 'GET' && p === '/hero-medical.png') {
+      const imagePath = path.join(__dirname, 'public', 'hero-medical.png');
+      if (!fs.existsSync(imagePath)) return send(res, 404, { error: 'Image not found' });
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
+      return fs.createReadStream(imagePath).pipe(res);
+    }
     if (!p.startsWith('/api/')) return send(res, 404, { error: 'Not found' });
 
     // CSRF: reject cross-origin state-changing requests
