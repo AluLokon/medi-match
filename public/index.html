@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MEDI-MATCH AI: Personalized Medicine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#071a4b; --navy2:#0b2a66; --cyan:#06b6d4; --purple:#7c6bd6; --ink:#0b1b3d; --muted:#5d6b85;
+  --line:#e3e8f2; --bg:#fafbff; --card:#fff; --amber:#fff6e0; --amberline:#f3dca0; --green:#0f9d6b; --red:#c2410c;
+  --grad:linear-gradient(90deg,#0aa5c8,#7c6bd6);
+  --serif:'Fraunces',Georgia,serif; --sans:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box} html{scroll-behavior:smooth}
+body{margin:0;font-family:var(--sans);color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+body.landing{background:
+  radial-gradient(900px 500px at 100% 0,#dff6fb 0,transparent 60%),
+  linear-gradient(#eef1f9 1px,transparent 1px) 0 0/48px 48px, linear-gradient(90deg,#eef1f9 1px,transparent 1px) 0 0/48px 48px, #fbfcff}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+.mono{font-family:var(--mono)}
+/* header */
+.hdr{background:rgba(255,255,255,.85);backdrop-filter:blur(8px);position:sticky;top:0;z-index:20;border-bottom:1px solid var(--line)}
+body.landing .hdr{background:transparent;border:0;position:static}
+.hdr .wrap{display:flex;align-items:center;gap:20px;min-height:76px;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:12px;cursor:pointer;flex:none}.logotext{white-space:nowrap}.userlinks span{white-space:nowrap}
+.logomark{width:46px;height:46px;border-radius:12px;background:var(--navy);display:grid;place-items:center}
+.logotext b{display:block;font-weight:700;letter-spacing:.14em;font-size:17px;color:var(--navy)} .logotext b i{font-style:normal;color:#3b9ad9}
+.logotext small{font-family:var(--mono);font-size:10px;letter-spacing:.3em;color:#6a7aa0}
+.pill{border:1px solid #c9d3f5;background:#f4f6ff;color:#4a4fb8;border-radius:99px;padding:8px 14px;font-size:12px;font-weight:600;letter-spacing:.06em;white-space:nowrap}
+.navlink{cursor:pointer;font-weight:500;color:var(--ink);padding:8px 4px;background:none;border:0;font-size:15px;font-family:inherit}
+.btn{border:0;cursor:pointer;font-family:inherit;font-weight:600;font-size:15px;border-radius:12px;padding:14px 26px;display:inline-flex;gap:10px;align-items:center;transition:.15s}
+.btn.primary{background:linear-gradient(90deg,#0a2a6e,#0891b2);color:#fff;box-shadow:0 10px 28px -10px rgba(8,145,178,.7)}
+.btn.primary:hover{transform:translateY(-1px)} .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn.light{background:#fff;color:var(--ink);border:1px solid var(--line);padding:10px 16px;font-size:14px}
+.btn.back{background:none;color:var(--muted);padding:12px 6px}
+/* stepper */
+.stepper{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
+.step{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.dot{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;font-size:13px}
+.step.on .dot{background:linear-gradient(135deg,#2b8ee0,#7c6bd6);color:#fff;border:0} .step.on{color:var(--ink);font-weight:600}
+.step.done .dot{background:var(--navy);color:#fff;border:0}
+.bar{width:28px;height:2px;background:var(--navy);opacity:.15} .bar.done{opacity:1}
+.progress{height:3px;background:var(--grad);transition:width .4s}
+.userlinks{font-size:13px;color:var(--muted);display:flex;gap:12px}
+.userlinks span{cursor:pointer;text-decoration:underline}
+@media(max-width:1250px){.stepper .lbl{display:none}.stepper .step.on .lbl{display:inline}}
+@media(max-width:820px){.stepper{display:none}.hdr .wrap{min-height:64px}}
+/* landing */
+.hero{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:center;padding:34px 0 40px}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;border:1px solid #bfe6ef;background:#f2fbfe;border-radius:99px;padding:9px 18px;font-family:var(--mono);font-size:12px;letter-spacing:.32em;color:#0b4b66;margin-bottom:26px}
+.eyebrow:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--cyan)}
+h1.hero-h{font-family:var(--serif);font-weight:700;font-size:clamp(44px,6.4vw,84px);line-height:1.04;margin:0;color:var(--navy);letter-spacing:-.02em}
+h1.hero-h em{font-style:italic;font-weight:600;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:20px;line-height:1.75;color:var(--muted);margin:28px 0;max-width:620px} .lead b{color:var(--ink)}
+.cta{display:flex;align-items:center;gap:22px;flex-wrap:wrap} .cta small{color:var(--muted);display:flex;gap:8px;align-items:center}
+.stats{display:flex;gap:60px;border-top:1px solid var(--line);margin-top:44px;padding-top:26px;max-width:640px}
+.stats b{font-family:var(--serif);font-size:40px;display:block;color:var(--navy)} .stats span{color:var(--muted);font-size:14px}
+.preview{background:linear-gradient(160deg,#04133a,#0a2a63);border-radius:30px;padding:28px;color:#fff;position:relative;box-shadow:0 40px 80px -30px rgba(7,26,75,.6)}
+.preview .top{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11.5px;letter-spacing:.2em;color:#9fb4e0;margin-bottom:18px}
+.preview .top i{font-style:normal;color:#35d0e8}
+.prow{display:grid;grid-template-columns:130px 1fr;gap:18px}
+.pcard{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);border-radius:18px;padding:18px 20px;margin-bottom:14px}
+.pcard .k{font-size:12.5px;letter-spacing:.08em;color:#a9bbe4;text-transform:uppercase;margin-bottom:8px}
+.pcard .big{font-family:var(--mono);font-size:30px;font-weight:500} .pcard .big span{color:#35d0e8}
+.pcard.warn{background:rgba(124,107,214,.14)}
+.floating{position:absolute;left:-40px;bottom:-34px;background:#fff;color:var(--ink);border-radius:18px;padding:16px 20px;display:flex;gap:14px;align-items:center;box-shadow:0 20px 40px -16px rgba(7,26,75,.4)}
+.floating .ic{width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,#4aa8e8,#8a72dd);display:grid;place-items:center;color:#fff;font-size:22px}
+.floating b{display:block} .floating small{color:var(--muted)}
+.howto{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;padding:56px 0 24px;border-top:1px solid var(--line);margin-top:30px}
+.howto .n{font-family:var(--mono);color:var(--cyan);font-size:13px;margin-right:8px} .howto h4{display:flex;align-items:center;font-size:17px;margin:0 0 8px} .howto p{color:var(--muted);margin:0;line-height:1.55}
+.foot{padding:28px 0 40px;color:var(--muted);font-size:13.5px}
+@media(max-width:960px){.hero{grid-template-columns:1fr}.floating{left:12px}.howto{grid-template-columns:1fr 1fr}.stats{gap:28px}}
+/* app pages */
+.page{padding:48px 0 70px}
+.kicker{font-family:var(--mono);font-size:12.5px;letter-spacing:.3em;color:var(--cyan);margin-bottom:14px}
+h1.title{font-family:var(--serif);font-weight:600;font-size:clamp(32px,4vw,46px);margin:0 0 10px;color:var(--navy);letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:17px;margin:0 0 30px;line-height:1.55}
+.grid2{display:grid;grid-template-columns:1fr 420px;gap:30px;align-items:start}
+@media(max-width:1000px){.grid2{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:26px;padding:28px;margin-bottom:22px;box-shadow:0 2px 0 rgba(10,30,80,.02)}
+.ch{display:flex;gap:16px;align-items:center;margin-bottom:22px}
+.ci{width:46px;height:46px;border-radius:14px;background:#d9f3fb;display:grid;place-items:center;font-size:20px;flex:none}
+.ch h3{margin:0;font-size:20px} .ch p{margin:2px 0 0;color:var(--muted);font-size:15px}
+label.f{display:block;font-size:12.5px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;margin:0 0 8px;font-weight:600}
+input[type=text],input[type=number],input[type=email],input[type=password],select{width:100%;padding:14px 16px;border:1px solid var(--line);border-radius:14px;font-size:16px;font-family:inherit;background:#fff;color:var(--ink);outline:none}
+input:focus,select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(6,182,212,.15)}
+.fr{display:grid;gap:18px;margin-bottom:18px} .c3{grid-template-columns:1.1fr 1fr 1fr} .c2{grid-template-columns:1fr 1fr}
+@media(max-width:700px){.c3,.c2{grid-template-columns:1fr}}
+.idrow{display:flex;gap:10px} .iconbtn{width:52px;border:1px solid var(--line);background:#fff;border-radius:14px;cursor:pointer;font-size:18px}
+.side{position:sticky;top:100px}
+.dark{background:linear-gradient(160deg,#04133a,#0a2a63);color:#fff;border-radius:26px;padding:28px;margin-bottom:20px}
+.dark .t{font-family:var(--mono);font-size:12px;letter-spacing:.25em;color:#9fb4e0;margin-bottom:14px}
+.dark .id{font-family:var(--mono);font-size:30px;font-weight:600;margin-bottom:14px}
+.kvr{display:flex;justify-content:space-between;padding:14px 0;border-top:1px solid rgba(255,255,255,.12);color:#b6c5e8} .kvr b{color:#fff;font-weight:600;text-align:right}
+.note{border-radius:20px;padding:18px 20px;margin-bottom:18px;font-size:15px;line-height:1.5;display:flex;gap:14px;align-items:flex-start}
+.note.priv{background:#fff;border:1px solid var(--line);color:var(--muted)} .note.warn{background:var(--amber);border:1px solid var(--amberline);color:#5b4a14}
+.note b{color:var(--ink)}
+.err{color:#b42318;font-size:14.5px;min-height:22px;margin-top:10px}
+.consent{display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:1.5;margin-top:6px;cursor:pointer} .consent input{width:20px;height:20px;margin-top:2px;flex:none}
+.actions{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+/* genetics */
+.genes{display:grid;grid-template-columns:1fr 1fr;gap:16px} @media(max-width:700px){.genes{grid-template-columns:1fr}}
+.gene{border:1px solid var(--line);border-radius:20px;padding:20px;opacity:.6}
+.gene.active{opacity:1;background:#d7f4fb;border:2px solid #4ccbe4;box-shadow:0 8px 24px -12px rgba(6,182,212,.6)}
+.gene .gn{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:21px;font-weight:600;margin-bottom:8px}
+.tag{font-family:var(--sans);font-size:11.5px;font-weight:700;letter-spacing:.08em;border-radius:99px;padding:5px 10px}
+.tag.on{color:#0b7a4f} .tag.off{background:#f1f3f9;color:var(--muted)}
+.gene p{margin:0;color:var(--muted);font-size:14.5px;line-height:1.45}
+.chips{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:16px;padding:16px 20px;font-family:var(--mono);font-size:19px;cursor:pointer;transition:.12s}
+.chip:hover{border-color:#4ccbe4} .chip.sel{background:var(--navy);color:#fff;border-color:var(--navy)}
+.phen{display:grid;grid-template-columns:repeat(6,1fr);gap:10px} @media(max-width:900px){.phen{grid-template-columns:repeat(3,1fr)}}
+.ph{border:1px solid var(--line);border-radius:16px;padding:14px;min-height:112px} .ph .s{font-family:var(--mono);font-size:12px;color:var(--muted);margin-bottom:8px}
+.ph b{display:block;font-size:15px;margin-bottom:6px;line-height:1.2} .ph small{color:var(--muted);font-size:12.5px;line-height:1.35;display:block}
+.ph.act{background:linear-gradient(135deg,#17b3d4,#7c6bd6);color:#fff;border:0;box-shadow:0 12px 28px -12px rgba(124,107,214,.8)} .ph.act .s,.ph.act small{color:#e6f6ff}
+.scale{display:flex;gap:6px;margin:18px 0 8px} .scale i{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.14)} .scale i.on{background:linear-gradient(90deg,#35d0e8,#9d8bf0)}
+.scalel{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:#9fb4e0}
+.sumrow{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);font-size:16px} .sumrow:first-of-type{border:0} .sumrow span{color:var(--muted)}
+.card .scale i{background:#e3e8f2}.card .scale i.on{background:linear-gradient(90deg,#17b3d4,#7c6bd6)}.card .scalel{color:var(--muted)}
+/* analysis */
+.center{max-width:720px;margin:0 auto}
+.stage{display:flex;gap:16px;align-items:center;padding:18px 0;border-top:1px solid rgba(255,255,255,.12)} .stage:first-of-type{border:0}
+.stage .st{width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.25);display:grid;place-items:center;flex:none;font-size:15px}
+.stage.run .st{border-color:#35d0e8;border-top-color:transparent;animation:spin .8s linear infinite}
+.stage.ok .st{background:#17b3d4;border-color:#17b3d4} .stage.bad .st{background:#d9534f;border-color:#d9534f} .stage.skip{opacity:.55}
+.stage small{display:block;color:#9fb4e0;margin-top:2px} @keyframes spin{to{transform:rotate(360deg)}}
+/* results */
+.res{display:grid;grid-template-columns:.9fr 1.3fr;gap:24px} @media(max-width:1000px){.res{grid-template-columns:1fr}}
+.gt{background:linear-gradient(160deg,#04133a,#0a2a63);color:#fff;border-radius:20px;padding:26px;margin-bottom:16px}
+.gt .k{font-family:var(--mono);font-size:13px;color:#a9bbe4;margin-bottom:6px} .gt .g{font-family:var(--mono);font-size:44px;font-weight:600;margin-bottom:8px} .gt b{font-size:24px;display:block;margin-bottom:4px} .gt span{color:#b6c5e8}
+.flow{display:flex;align-items:center;gap:12px;margin:8px 0 20px;flex-wrap:wrap}
+.node{flex:1;min-width:140px;border:1px solid var(--line);border-radius:16px;padding:16px 18px} .node small{color:var(--muted);display:block;margin-top:3px} .node.mid{background:linear-gradient(135deg,#17b3d4,#7c6bd6);color:#fff;border:0} .node.mid small{color:#e6f6ff}
+.arrow{color:var(--cyan);font-size:22px}
+.box{border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:14px;line-height:1.6;font-size:15.5px}
+.box.ai{background:#f6f2ff;border-color:#dccffa} .box.ev{background:#f4fbfd;border-color:#cdeaf2}
+.lab{font-family:var(--mono);font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;display:block}
+.badge{display:inline-flex;gap:8px;align-items:center;border-radius:99px;padding:7px 14px;font-size:14px;font-weight:600;margin-bottom:12px}
+.badge.adjust{background:#e8f0ff;color:#1f4fb3;border:1px solid #c5d6fa}.badge.standard{background:#e5f7ef;color:#0b7a4f;border:1px solid #bfe8d4} .badge.alternative{background:#fff1e0;color:#a24a0a;border:1px solid #f5d3a8}
+.review{background:linear-gradient(100deg,#071a4b,#0a6f8f);color:#fff;border-radius:24px;padding:28px 32px;display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:6px 0 24px}
+.review h3{margin:0 0 6px;font-size:22px} .review p{margin:0;color:#d4e3f7;max-width:640px;line-height:1.55}
+.btn.white{background:#fff;color:var(--navy)}
+/* report */
+.rpt{max-width:760px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:26px;overflow:hidden}
+.rh{background:var(--navy);color:#fff;padding:34px 40px;display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid #2aa6d8;gap:20px;flex-wrap:wrap}
+.rh .l b{font-size:24px;letter-spacing:.1em;display:block} .rh .l small{font-family:var(--mono);letter-spacing:.3em;color:#9fb4e0;font-size:11px}
+.rh .r{text-align:right;font-family:var(--mono);font-size:13px;color:#b9c9ec;line-height:1.7} .rh .r i{font-style:normal;color:#35d0e8}
+.rb{padding:30px 40px}
+.rs{font-family:var(--mono);font-size:13px;letter-spacing:.3em;color:var(--cyan);text-transform:uppercase;border-bottom:1px solid var(--line);padding-bottom:12px;margin:26px 0 18px}
+.rs:first-child{margin-top:0}
+.rg{display:grid;grid-template-columns:1fr 1fr;gap:18px 30px} .rg small{display:block;color:var(--muted);font-size:14px;margin-bottom:3px} .rg b{font-weight:500;font-size:17px}
+.rbody{line-height:1.6;font-size:15.5px}
+.rfoot{padding:20px 40px 28px;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
+/* auth */
+.authcard{max-width:460px;margin:60px auto}
+/* history */
+table.t{width:100%;border-collapse:collapse;font-size:15px} .t th{text-align:left;font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;color:var(--muted);padding:10px 8px;border-bottom:1px solid var(--line);text-transform:uppercase} .t td{padding:14px 8px;border-bottom:1px solid var(--line)}
+.lnk{color:#0a7da0;cursor:pointer;font-weight:600} .lnk.del{color:#b42318}
+/* print */
+@media print{
+  .hdr,.progress,.noprint,.stepper,.foot{display:none!important}
+  body,body.landing{background:#fff} .page{padding:0} .rpt{border:0;border-radius:0}
+  .rh{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const DISCLAIMER = 'Educational prototype. It does not diagnose, prescribe, or recommend changing any medication. All decisions must be made by a qualified healthcare professional.';
+const state = { user:null, config:null, patient:null, geno:null, assessment:null,
+  form:{ reference:'', age:'', sex:'', condition:'', medication:'Clopidogrel', consent:false } };
+const newRef = () => 'MM-' + new Date().getFullYear() + '-' + String(Math.floor(Math.random()*10000)).padStart(4,'0');
+const fmtDate = (s) => { const d = new Date(String(s).replace(' ','T') + 'Z'); return isNaN(d) ? s : d.toLocaleString(); };
+
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(data.error || 'Request failed'); e.status = r.status; throw e; }
+  return data;
+}
+
+// ---------- shared bits ----------
+const LOGO_SVG = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#7fd3ee" stroke-width="1.8" stroke-linecap="round"><path d="M7 3c0 6 10 6 10 12s-10 6-10 6M17 3c0 6-10 6-10 12s10 6 10 6"/><path d="M8.5 7.5h7M8.5 16.5h7" stroke="#b59cf5"/></svg>`;
+const logo = () => `<div class="logo" id="logo"><div class="logomark">${LOGO_SVG}</div><div class="logotext"><b>MEDI-MATCH <i>AI</i></b><small>YOUR DNA, YOUR DRUG</small></div></div>`;
+const PROTO = `<span class="pill">⚗ EDUCATIONAL PROTOTYPE</span>`;
+const STEPS = ['Patient','Genetic profile','AI analysis','Results','Report'];
+
+function mount(html, landing) {
+  document.body.className = landing ? 'landing' : '';
+  $('#root').innerHTML = html;
+  $('#logo')?.addEventListener('click', home);
+  window.scrollTo(0,0);
+}
+function appShell(step, inner) {
+  const st = STEPS.map((n,i)=>`${i?`<div class="bar ${i<step?'done':''}"></div>`:''}<div class="step ${i+1===step?'on':i+1<step?'done':''}"><div class="dot">${i+1<step?'✓':i+1}</div><span class="lbl">${n}</span></div>`).join('');
+  mount(`<header class="hdr"><div class="wrap">${logo()}<div class="stepper">${st}</div>
+    <div style="display:flex;gap:14px;align-items:center">${PROTO}<button class="btn light" id="newa">↻ New assessment</button>
+    <div class="userlinks"><span id="hist">History</span><span id="out">Sign out</span></div></div></div></header>
+    <div class="progress" style="width:${Math.max(step,0.3)/5*100}%"></div>
+    <main class="page"><div class="wrap">${inner}</div></main>`);
+  $('#newa').onclick = () => { resetFlow(); patientStep(); };
+  $('#hist').onclick = history;
+  $('#out').onclick = async () => { await api('POST','/api/logout'); state.user = null; resetFlow(); home(); };
+}
+function resetFlow() { state.patient = null; state.geno = null; state.assessment = null;
+  state.form = { reference:newRef(), age:'', sex:'', condition:'', medication:'Clopidogrel', consent:false }; }
+function warnNote() { return `<div class="note warn"><span>⚠</span><span><b>Not a clinical recommendation.</b> ${esc(DISCLAIMER)}</span></div>`; }
+
+// ---------- landing ----------
+function helix() {
+  let rows = '';
+  for (let i = 0; i < 17; i++) {
+    const w = 10 + 44 * Math.abs(Math.sin(i * 0.42)), y = 12 + i * 22, cx = 70;
+    const a = i % 2 ? '#7c6bd6' : '#35d0e8', b = i % 2 ? '#35d0e8' : '#7c6bd6';
+    rows += `<line x1="${cx-w}" y1="${y}" x2="${cx+w}" y2="${y}" stroke="${b}" stroke-width="2" opacity=".8"/><circle cx="${cx-w}" cy="${y}" r="5" fill="${a}"/><circle cx="${cx+w}" cy="${y}" r="5" fill="${b}"/>`;
+  }
+  return `<svg width="130" height="390" viewBox="0 0 140 390">${rows}</svg>`;
+}
+function home() {
+  const c = state.config;
+  mount(`<header class="hdr"><div class="wrap">${logo()}<div style="display:flex;gap:22px;align-items:center">${PROTO}
+    <button class="navlink" id="launch">${state.user ? 'Open app' : 'Launch app'}</button></div></div></header>
+  <div class="wrap">
+   <section class="hero"><div>
+     <div class="eyebrow">YOUR DNA, YOUR DRUG.</div>
+     <h1 class="hero-h">Personalized Medicine.<br><em>A Healthier Tomorrow.</em></h1>
+     <p class="lead">MEDI-MATCH AI brings together <b>pharmacogenomics</b>, how genes shape the way your body handles medicines, and <b>AI-assisted explanations</b> to show how a patient's CYP2C19 profile may influence their medication response.</p>
+     <div class="cta"><button class="btn primary" id="start">Start Patient Assessment →</button><small>🛡 Free account · Guideline-based (CPIC) · Educational only</small></div>
+     <div class="stats"><div><b>${c.genotypes.length}</b><span>CYP2C19 genotypes</span></div><div><b>${c.medications.filter(m=>m.enabled).length}</b><span>Verified medications</span></div><div><b>${c.phenotypes.length}</b><span>Metabolizer phenotypes</span></div></div>
+   </div>
+   <div style="position:relative"><div class="preview">
+     <div class="top"><span>PGX ENGINE · LIVE PREVIEW</span><i>● ACTIVE</i></div>
+     <div class="prow"><div>${helix()}</div><div>
+       <div class="pcard"><div class="k">Gene · Genotype</div><div class="big">CYP2C19 <span>*2/*2</span></div></div>
+       <div class="pcard"><div class="k">Metabolizer status</div><div style="font-size:22px;font-weight:600">Poor metabolizer</div></div>
+       <div class="pcard warn"><div style="font-size:18px;font-weight:600;margin-bottom:6px">⚡ Clopidogrel · Guideline: alternative</div><div style="color:#c9d6f3;line-height:1.5">Significantly reduced activation of the prodrug. CPIC advises avoiding clopidogrel if possible.</div></div>
+     </div></div></div>
+     <div class="floating"><div class="ic">🧬</div><div><b>Evidence-based rules</b><small>CPIC guidelines, cited</small></div></div>
+   </div></section>
+   <section class="howto">
+     <div><h4><span class="n">01</span>Register patient</h4><p>Capture age, sex and condition with consent.</p></div>
+     <div><h4><span class="n">02</span>Genetic profile</h4><p>Select a CYP2C19 genotype and see its metabolizer status.</p></div>
+     <div><h4><span class="n">03</span>AI analysis</h4><p>A rule engine applies the guideline, then AI explains it in plain language.</p></div>
+     <div><h4><span class="n">04</span>Personal report</h4><p>Review the result and save a clinician-ready PDF.</p></div>
+   </section>
+   <div class="foot">Educational prototype developed as a pharmacy student innovation project. Outputs are not clinical recommendations.</div>
+  </div>`, true);
+  const go = () => state.user ? (resetFlow(), patientStep()) : auth('register');
+  $('#start').onclick = go; $('#launch').onclick = () => state.user ? (resetFlow(), patientStep()) : auth('login');
+}
+
+// ---------- auth ----------
+function auth(mode='login') {
+  mount(`<header class="hdr"><div class="wrap">${logo()}${PROTO}</div></header>
+  <div class="wrap"><div class="card authcard"><h3 style="font-family:var(--serif);font-size:30px;margin:0 0 6px">${mode==='login'?'Welcome back':'Create your account'}</h3>
+   <p class="sub" style="font-size:15px;margin-bottom:20px">Your assessments are private to your account.</p>
+   ${mode==='register'?'<div style="margin-bottom:16px"><label class="f">Name</label><input type="text" id="name" autocomplete="name"></div>':''}
+   <div style="margin-bottom:16px"><label class="f">Email</label><input type="email" id="email" autocomplete="email"></div>
+   <div style="margin-bottom:6px"><label class="f">Password (min 8 characters)</label><div style="position:relative"><input type="password" id="pw" autocomplete="${mode==='login'?'current-password':'new-password'}" style="padding-right:76px"><button type="button" id="showpw" style="position:absolute;right:8px;top:8px;border:0;background:#eef2fb;border-radius:10px;padding:8px 12px;cursor:pointer;font-weight:600;color:var(--navy)">Show</button></div></div>
+   <div class="err" id="err"></div>
+   <div style="display:flex;gap:12px;align-items:center;margin-top:10px"><button class="btn primary" id="go">${mode==='login'?'Sign in':'Create account'}</button>
+   <button class="btn back" id="sw">${mode==='login'?'Need an account?':'Have an account?'}</button></div></div></div>`);
+  $('#sw').onclick = () => auth(mode==='login'?'register':'login');
+  const submit = async () => {
+    try {
+      const body = { email:$('#email').value, password:$('#pw').value };
+      if (mode==='register') body.name = $('#name').value;
+      state.user = (await api('POST', mode==='login'?'/api/login':'/api/register', body)).user;
+      resetFlow(); patientStep();
+    } catch (e) { $('#err').textContent = e.message; }
+  };
+  $('#showpw').onclick = () => { const f = $('#pw'); const hide = f.type === 'password'; f.type = hide ? 'text' : 'password'; $('#showpw').textContent = hide ? 'Hide' : 'Show'; };
+  $('#go').onclick = submit; $('#pw').onkeydown = (e) => e.key==='Enter' && submit();
+}
+
+// ---------- step 1: patient ----------
+const CONDITIONS = ['Acute coronary syndrome, post PCI','Gastro-oesophageal reflux disease','Major depressive disorder','Generalised anxiety disorder','Invasive aspergillosis','Neuropathic pain'];
+function patientStep() {
+  if (!state.form.reference) state.form.reference = newRef();
+  const f = state.form, editing = !!state.patient;
+  appShell(1, `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap"><div>
+    <div class="kicker">STEP 01 · PATIENT</div><h1 class="title">${editing?'Edit patient details':'Register the patient'}</h1>
+    <p class="sub">Basic details for the record. Only age, sex and an optional condition are stored, and no name is needed.</p></div>
+    <button class="btn light" id="sample">✦ Load sample patient</button></div>
+  <div class="grid2"><div>
+    <div class="card"><div class="ch"><div class="ci">👤</div><div><h3>Patient information</h3><p>Demographics for the record</p></div></div>
+      <div class="fr c3"><div><label class="f">Patient ID</label><div class="idrow"><input type="text" id="pid" value="${esc(f.reference)}" readonly class="mono"><button class="iconbtn" id="reroll" title="New ID" ${editing?'disabled':''}>↻</button></div></div>
+      <div><label class="f">Age (years)</label><input type="number" id="age" min="0" max="120" placeholder="e.g. 58" value="${esc(f.age)}"></div>
+      <div><label class="f">Sex</label><select id="sex"><option value="">Select</option>${['female','male','other'].map(s=>`<option value="${s}" ${f.sex===s?'selected':''}>${s[0].toUpperCase()+s.slice(1)}</option>`).join('')}</select></div></div></div>
+    <div class="card"><div class="ch"><div class="ci">📋</div><div><h3>Clinical details</h3><p>Condition and therapy</p></div></div>
+      <div class="fr c2"><div><label class="f">Medical condition (optional)</label><input type="text" id="cond" list="conds" placeholder="Type or choose a condition" value="${esc(f.condition)}" maxlength="120"><datalist id="conds">${CONDITIONS.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+      <div><label class="f">Medication to evaluate</label><select id="med">${state.config.medications.map(m=>`<option value="${esc(m.name)}" ${m.enabled?'':'disabled'} ${f.medication===m.name?'selected':''}>${esc(m.name)} · ${esc(m.detail)}${m.enabled?'':' (not available yet)'}</option>`).join('')}</select></div></div>
+      <div id="medwhy" style="color:var(--muted);font-size:14px;margin:-6px 0 14px">Greyed-out medicines have no verified single-gene CPIC rule yet: ${state.config.medications.filter(m=>!m.enabled).map(m=>esc(m.name)+' ('+esc(m.reason)+')').join(' ')}</div>
+      ${editing?'':`<label class="consent"><input type="checkbox" id="consent" ${f.consent?'checked':''}><span>I consent to saving this information, including genetic results, to run an educational assessment. I can delete it at any time from History.</span></label>`}
+    </div>
+    <div class="err" id="err"></div>
+    <div class="actions"><span></span><button class="btn primary" id="next">Continue to genetic profile →</button></div>
+  </div>
+  <div class="side"><div class="dark"><div class="t">RECORD PREVIEW</div><div class="id" id="pv-id"></div>
+    <div class="kvr"><span>Age</span><b id="pv-age">–</b></div><div class="kvr"><span>Sex</span><b id="pv-sex">–</b></div>
+    <div class="kvr"><span>Condition</span><b id="pv-cond">–</b></div><div class="kvr"><span>Medication</span><b id="pv-med">–</b></div></div>
+    <div class="note priv"><span>🔒</span><span>Genetic data is sensitive. It is saved only to your private account on this server and is never shared. Use synthetic data for demos.</span></div>${warnNote()}</div></div>`);
+  const read = () => { Object.assign(f, { age:$('#age').value, sex:$('#sex').value, condition:$('#cond').value, medication:$('#med').value }); if ($('#consent')) f.consent = $('#consent').checked; };
+  const pv = () => { read(); $('#pv-id').textContent = f.reference; $('#pv-age').textContent = f.age ? f.age+' yrs' : '–'; $('#pv-sex').textContent = f.sex ? f.sex[0].toUpperCase()+f.sex.slice(1) : '–'; $('#pv-cond').textContent = f.condition || '–'; $('#pv-med').textContent = f.medication || '–'; };
+  ['age','sex','cond','med'].forEach((id) => $('#'+id).addEventListener('input', pv)); pv();
+  $('#reroll').onclick = () => { f.reference = newRef(); $('#pid').value = f.reference; pv(); };
+  $('#sample').onclick = () => { Object.assign(f, { age:22, sex:'male', condition:CONDITIONS[0], medication:'Clopidogrel' }); patientStep(); };
+  $('#next').onclick = async () => {
+    read();
+    try {
+      const body = { reference:f.reference, age:f.age, sex:f.sex, condition:f.condition, consent:f.consent };
+      state.patient = editing ? (await api('PUT','/api/patients/'+state.patient.id, body)).patient : (await api('POST','/api/patients', body)).patient;
+      geneticsStep();
+    } catch (e) { $('#err').textContent = e.message; }
+  };
+}
+
+// ---------- step 2: genetics ----------
+function describeGeno(d) {
+  const fn = state.config.alleleFunctions, c = { normal:0, none:0, increased:0 };
+  d.split('/').forEach((a) => c[fn[a]]++);
+  const w = ['zero','one','two'], parts = [];
+  if (c.increased) parts.push(`${w[c.increased]} increased-function`);
+  if (c.normal) parts.push(`${w[c.normal]} normal-function`);
+  if (c.none) parts.push(`${w[c.none]} no-function`);
+  return parts.join(' + ') + (parts.length > 1 ? ' alleles' : ' alleles');
+}
+function scaleHtml(active) {
+  const P = state.config.phenotypes;
+  return `<div class="scale">${P.map(p=>`<i class="${p.name===active?'on':''}"></i>`).join('')}</div><div class="scalel">${P.map(p=>`<span>${p.short}</span>`).join('')}</div>`;
+}
+function geneticsStep() {
+  const c = state.config;
+  appShell(2, `<div class="kicker">STEP 02 · GENETIC PROFILE</div><h1 class="title">Define the pharmacogenomic profile</h1>
+  <p class="sub">Patient <b class="mono" style="color:var(--ink)">${esc(state.patient.reference)}</b> · evaluating <b style="color:var(--ink)">${esc(state.form.medication)}</b></p>
+  <div class="grid2"><div>
+    <div class="card"><div class="ch"><div class="ci">🧬</div><div><h3>Gene selection</h3><p>Choose the pharmacogene to evaluate</p></div></div>
+      <div class="genes"><div class="gene active"><div class="gn">CYP2C19 <span class="tag on">ACTIVE MODULE</span></div><p>Cytochrome P450 2C19, activates clopidogrel</p></div>
+      <div class="gene"><div class="gn">CYP2D6 <span class="tag off">🔒 ROADMAP</span></div><p>Opioids, tamoxifen, many antidepressants</p></div>
+      <div class="gene"><div class="gn">CYP2C9 <span class="tag off">🔒 ROADMAP</span></div><p>Warfarin, NSAIDs, phenytoin</p></div>
+      <div class="gene"><div class="gn">SLCO1B1 <span class="tag off">🔒 ROADMAP</span></div><p>Statin transport and myopathy risk</p></div></div></div>
+    <div class="card"><div class="ch"><div class="ci">🔬</div><div><h3>CYP2C19 genotype</h3><p>Select the diplotype reported by the (synthetic) genetic test</p></div></div>
+      <div class="chips">${c.genotypes.map(g=>`<button class="chip ${state.geno===g.diplotype?'sel':''}" data-g="${esc(g.diplotype)}">${esc(g.diplotype)}</button>`).join('')}</div>
+      <div id="gdesc" style="color:var(--muted);min-height:24px"></div></div>
+    <div class="card"><div class="ch"><div class="ci">📈</div><div><h3>Metabolizer status</h3><p>Assigned automatically from the genotype using the CPIC mapping</p></div></div>
+      <div class="phen" id="phen"></div></div>
+    <div class="err" id="err"></div>
+    <div class="actions"><button class="btn back" id="back">← Back</button><button class="btn primary" id="run">⌁ Analyse profile</button></div>
+  </div>
+  <div class="side"><div class="dark"><div class="t">PREDICTED PHENOTYPE</div><div id="scalebox"></div><div id="pnote" style="margin-top:18px;color:#d4e3f7;font-size:16px">Select a genotype to see the predicted phenotype.</div></div>
+    <div class="card"><div class="lab">Profile summary</div><div class="sumrow"><span>Gene</span><b class="mono">CYP2C19</b></div><div class="sumrow"><span>Genotype</span><b class="mono" id="s-g">–</b></div><div class="sumrow"><span>Status</span><b id="s-s">–</b></div></div>
+    ${warnNote()}</div></div>`);
+  const paint = () => {
+    const g = c.genotypes.find((x) => x.diplotype === state.geno), act = g?.phenotype;
+    document.querySelectorAll('.chip').forEach((b) => b.classList.toggle('sel', b.dataset.g === state.geno));
+    $('#gdesc').textContent = g ? `${g.diplotype}: ${describeGeno(g.diplotype)}` : '';
+    $('#phen').innerHTML = c.phenotypes.slice().reverse().map((p) => `<div class="ph ${p.name===act?'act':''}"><div class="s">${p.short}</div><b>${esc(p.name)}</b><small>${esc(p.blurb)}</small></div>`).join('');
+    $('#scalebox').innerHTML = scaleHtml(act);
+    $('#pnote').textContent = act ? `${state.geno} predicts: ${act}` : 'Select a genotype to see the predicted phenotype.';
+    $('#s-g').textContent = state.geno || '–'; $('#s-s').textContent = act || '–';
+  };
+  document.querySelectorAll('.chip').forEach((b) => b.onclick = () => { state.geno = b.dataset.g; paint(); });
+  paint();
+  $('#back').onclick = patientStep;
+  $('#run').onclick = () => state.geno ? runAnalysis() : ($('#err').textContent = 'Select a genotype first.');
+}
+
+// ---------- step 3: analysis (real calls) ----------
+async function runAnalysis() {
+  const S = [
+    { t:'Rule engine', d:'Maps genotype to phenotype, applies the CPIC rule and saves the record', s:'run' },
+    { t:'AI explanation', d:'Plain-language explanation of the verified result', s:'wait' },
+  ];
+  let error = '';
+  const draw = () => appShell(3, `<div class="center"><div class="kicker">STEP 03 · AI ANALYSIS</div><h1 class="title">Analysing the profile</h1>
+    <p class="sub">Each stage below is a real operation. Nothing here is a timer.</p>
+    <div class="dark">${S.map(x=>`<div class="stage ${x.s}"><div class="st">${x.s==='ok'?'✓':x.s==='bad'?'✕':''}</div><div><b>${x.t}</b><small>${x.d}</small>${x.m?`<small style="color:#ffd9a8">${esc(x.m)}</small>`:''}</div></div>`).join('')}</div>
+    ${error?`<div class="err">${esc(error)}</div><button class="btn light" id="back">← Back to genetic profile</button>`:''}</div>`);
+  draw();
+  let a;
+  try {
+    a = (await api('POST','/api/assessments',{ patientId:state.patient.id, diplotype:state.geno, drug:state.form.medication })).assessment;
+    S[0].s = 'ok'; S[1].s = 'run'; draw();
+  } catch (e) { S[0].s = 'bad'; S[1].s = 'skip'; error = e.message; draw(); $('#back').onclick = geneticsStep; return; }
+  try {
+    a = (await api('POST',`/api/assessments/${a.id}/explain`)).assessment;
+    if (a.ai.status === 'ok') S[1].s = 'ok';
+    else { S[1].s = 'skip'; S[1].m = a.ai.status === 'unavailable' ? 'Unavailable: no AI key is configured on the server.' : 'The AI service did not respond. The verified result is unaffected.'; }
+  } catch { S[1].s = 'skip'; S[1].m = 'The AI service did not respond. The verified result is unaffected.'; }
+  state.assessment = a; draw();
+  setTimeout(() => results(), a.ai.status === 'ok' ? 500 : 1400);
+}
+
+// ---------- step 4: results ----------
+function aiBlock(a) {
+  const ai = a.ai;
+  return ai.status === 'ok'
+    ? `<div class="box ai"><span class="lab">AI-generated explanation · ${esc(ai.model)} · not a clinical recommendation</span>${esc(ai.explanation).replace(/\n/g,'<br>')}</div>`
+    : `<div class="box ai"><span class="lab">AI explanation</span>${ai.status==='unavailable' ? 'Not available: no AI key is configured on the server. The verified guideline result is shown above.' : 'Not available: the AI service did not respond. The verified guideline result is unaffected.'}</div>`;
+}
+function results() {
+  const a = state.assessment, r = a.result;
+  const std = r.category === 'standard';
+  appShell(4, `${warnNote()}
+  <div class="res"><div class="card"><div class="ch"><div class="ci">🧬</div><div><h3>Detected genetic profile</h3></div></div>
+      <div class="gt"><div class="k">CYP2C19</div><div class="g">${esc(r.diplotype)}</div><b>${esc(r.phenotype)}</b></div>
+      ${scaleHtml(r.phenotype)}</div>
+    <div class="card"><div class="ch"><div class="ci">⇄</div><div><h3>Gene–drug interaction</h3><p>${esc(r.drug)} · ${esc(r.context||'')} · CPIC ${esc(r.evidence.version)}</p></div></div>
+      <div class="flow"><div class="node"><b>${esc(r.drug)}</b><small>${esc((r.flow||['Drug'])[0])}</small></div><span class="arrow">→</span><div class="node mid"><b>CYP2C19</b><small>${esc(r.diplotype)}</small></div><span class="arrow">→</span><div class="node"><b>${esc((r.flow||[0,'Metabolites'])[1])}</b><small>Cleared or activated by CYP2C19</small></div></div>
+      <span class="badge ${esc(r.category||'standard')}">${r.category==='alternative'?'⚠ Guideline: alternative therapy suggested':r.category==='adjust'?'ℹ Guideline: dose or monitoring adjustment suggested':'✓ Guideline: standard starting approach'}</span>
+      <div class="box"><span class="lab">Verified rule-engine output</span><b>${esc(r.recommendation)}</b><br><span style="color:var(--muted)">${esc(r.implication||'')}</span><br><small style="color:var(--muted)">Strength of recommendation: ${esc(r.strength)}</small></div></div></div>
+  <div class="res" style="grid-template-columns:1fr 1fr"><div class="card"><div class="ch"><div class="ci">📚</div><div><h3>Evidence</h3></div></div>
+      <div class="box ev"><span class="lab">${esc(r.evidence.source)} · version ${esc(r.evidence.version)} · rule ${esc(a.ruleVersion)}</span>${esc(r.evidence.guideline)}<br><small style="color:var(--muted)">${esc(r.evidence.citation)}</small><br><a class="lnk" href="${esc(r.evidence.url)}" target="_blank" rel="noopener">Open guideline ↗</a></div>
+      <span class="lab">Limitations</span><ul style="margin:0;padding-left:20px;line-height:1.7;color:var(--muted)">${r.limitations.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>
+    <div class="card"><div class="ch"><div class="ci">✨</div><div><h3>Plain-language explanation</h3></div></div>${aiBlock(a)}</div></div>
+  <div class="review"><div><h3>Healthcare professional review recommended</h3><p>These insights come from an educational prototype. A pharmacist or prescriber should review the genetic result alongside the full clinical picture before any change to ${esc(r.drug)} therapy.</p></div><button class="btn white" id="rep">Generate patient report →</button></div>
+  <div class="actions"><button class="btn back" id="tryg">← Try a different genotype</button><button class="btn light" id="editp">Edit patient details</button></div>`);
+  $('#rep').onclick = report; $('#tryg').onclick = geneticsStep; $('#editp').onclick = patientStep;
+}
+
+// ---------- step 5: report ----------
+function report() {
+  const a = state.assessment, r = a.result, p = a.patient;
+  appShell(5, `<div class="noprint"><div class="kicker">STEP 05 · PATIENT REPORT</div><h1 class="title">Pharmacogenomic patient report</h1>
+    <div style="display:flex;justify-content:space-between;gap:20px;align-items:flex-end;flex-wrap:wrap;margin-bottom:26px"><p class="sub" style="margin:0">Review the summary, then save it as a PDF to share with the reviewing healthcare professional.</p>
+    <div style="display:flex;gap:10px"><button class="btn light" id="print">🖨 Print</button><button class="btn primary" id="dl">⬇ Download PDF</button></div></div></div>
+  <div class="rpt"><div class="rh"><div class="l"><b>MEDI-MATCH AI</b><small>YOUR DNA, YOUR DRUG.</small></div><div class="r">RPT-${esc(a.id.slice(0,8).toUpperCase())}<br>${esc(fmtDate(a.createdAt))}<br><i>EDUCATIONAL PROTOTYPE</i></div></div>
+   <div class="rb"><div class="rs">Patient information</div><div class="rg">
+     <div><small>Patient ID</small><b class="mono">${esc(p.reference)}</b></div><div><small>Age</small><b>${esc(p.age)} years</b></div>
+     <div><small>Sex</small><b style="text-transform:capitalize">${esc(p.sex)}</b></div><div><small>Medical condition</small><b>${esc(p.condition || 'Not provided')}</b></div>
+     <div><small>Medication evaluated</small><b>${esc(r.drug)}</b></div></div>
+    <div class="rs">Genetic findings</div><div class="rg"><div><small>Gene</small><b>${esc(r.gene)}</b></div><div><small>Genotype</small><b class="mono">${esc(r.diplotype)}</b></div><div><small>Phenotype</small><b>${esc(r.phenotype)}</b></div><div><small>Rule version</small><b class="mono">${esc(a.ruleVersion)}</b></div></div>
+    <div class="rs">Guideline interpretation (verified rule engine)</div><div class="rbody"><b>${esc(r.recommendation)}</b><br>${esc(r.implication||'')}<br><span style="color:var(--muted)">Strength of recommendation: ${esc(r.strength)}</span></div>
+    <div class="rs">Evidence</div><div class="rbody">${esc(r.evidence.source)}: ${esc(r.evidence.guideline)} (${esc(r.evidence.version)})<br>${esc(r.evidence.citation)}<br><span style="color:var(--muted)">${esc(r.evidence.url)}</span></div>
+    <div class="rs">${a.ai.status==='ok'?'AI-generated explanation (not a clinical recommendation)':'AI explanation'}</div><div class="rbody">${a.ai.status==='ok'?esc(a.ai.explanation).replace(/\n/g,'<br>')+`<br><span style="color:var(--muted)">Model: ${esc(a.ai.model)}</span>`:'Not available for this assessment.'}</div>
+    <div class="rs">Limitations</div><ul class="rbody" style="margin:0;padding-left:20px">${r.limitations.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>
+   <div class="rfoot">${esc(DISCLAIMER)}</div></div>
+  <div class="actions noprint" style="margin-top:26px"><button class="btn back" id="bk">← Back to results</button><button class="btn light" id="nw">Start new assessment</button></div>`);
+  $('#print').onclick = () => window.print();
+  $('#dl').onclick = () => { alert('In the print window, choose "Save as PDF" as the destination.'); window.print(); };
+  $('#bk').onclick = results; $('#nw').onclick = () => { resetFlow(); patientStep(); };
+}
+
+// ---------- history ----------
+async function history() {
+  const [{ assessments }, { patients }] = await Promise.all([api('GET','/api/assessments'), api('GET','/api/patients')]);
+  appShell(0, `<div class="kicker">YOUR RECORDS</div><h1 class="title">History</h1><p class="sub">Saved assessments. Deleting a patient removes all their data permanently.</p>
+   <div class="card"><div class="ch"><div class="ci">🗂</div><div><h3>Assessments</h3></div></div>
+   ${assessments.length ? `<div style="overflow-x:auto"><table class="t"><tr><th>Date</th><th>Patient</th><th>Genotype</th><th>Phenotype</th><th>Medication</th><th></th></tr>
+   ${assessments.map(a=>`<tr><td>${esc(fmtDate(a.createdAt))}</td><td class="mono">${esc(a.patientReference)}</td><td class="mono">${esc(a.diplotype)}</td><td>${esc(a.result.phenotype)}</td><td>${esc(a.drug)}</td><td><span class="lnk" data-open="${esc(a.id)}">Open</span></td></tr>`).join('')}</table></div>` : '<p style="color:var(--muted)">No assessments yet.</p>'}</div>
+   <div class="card"><div class="ch"><div class="ci">👤</div><div><h3>Patients</h3></div></div>
+   ${patients.length ? patients.map(p=>`<div class="sumrow"><span class="mono" style="color:var(--ink)">${esc(p.reference)} · age ${esc(p.age)}</span><span class="lnk del" data-del="${esc(p.id)}">Delete</span></div>`).join('') : '<p style="color:var(--muted)">No patients.</p>'}</div>`);
+  document.querySelectorAll('[data-open]').forEach((el) => el.onclick = async () => { state.assessment = (await api('GET','/api/assessments/'+el.dataset.open)).assessment; results(); });
+  document.querySelectorAll('[data-del]').forEach((el) => el.onclick = async () => { if (confirm('Delete this patient and all their assessments?')) { await api('DELETE','/api/patients/'+el.dataset.del); history(); } });
+}
+
+// ---------- start ----------
+(async () => {
+  state.config = await api('GET','/api/config');
+  state.form.reference = newRef();
+  try { state.user = (await api('GET','/api/me')).user; } catch {}
+  home();
+})();
+</script>
+</body>
+</html>
