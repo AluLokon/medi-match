@@ -139,7 +139,75 @@ const MEDICATIONS = ['clopidogrel','omeprazole','pantoprazole','escitalopram','c
 });
 const SUPPORTED_DRUGS = Object.values(DRUGS).map((d) => d.name);
 
-function assess(diplotype, drug) {
+
+// Additional educational genotype-to-phenotype modules.
+// These modules intentionally do NOT issue drug-specific prescribing recommendations.
+// Allele-function mappings and phenotype translations are based on CPIC tables cited below.
+const EXTRA_GENES = {
+  CYP2D6: {
+    alleleActivity: { '*1':1, '*2':1, '*3':0, '*4':0, '*5':0, '*6':0, '*9':0.5, '*10':0.25, '*17':0.5, '*29':0.5, '*41':0.5 },
+    evidence: { source:'CPIC', guideline:'CPIC serotonin reuptake inhibitor antidepressants guideline', version:'2023', url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC10564324', citation:'Bousman CA et al. Clin Pharmacol Ther. 2023;114(1):51-68.' },
+    note:'CYP2D6 activity score translation: poor metabolizer = 0; intermediate = >0 and <1.25; normal = 1.25–2.25; ultrarapid = >2.25. Copy-number and structural-variant results require validated laboratory characterization.'
+  },
+  CYP2C9: {
+    alleleActivity: { '*1':1, '*2':0.5, '*3':0 },
+    evidence: { source:'CPIC', guideline:'CPIC CYP2C9 and NSAID guideline', version:'2020', url:'https://doi.org/10.1002/cpt.1830', citation:'Theken KN et al. Clin Pharmacol Ther. 2020.' },
+    note:'CYP2C9 activity score translation in the cited guideline: poor metabolizer = 0 or 0.5; intermediate = 1 or 1.5; normal = 2.'
+  }
+};
+function extraGenePhenotype(gene, diplotype) {
+  const def = EXTRA_GENES[gene];
+  if (!def || typeof diplotype !== 'string') return null;
+  const raw = diplotype.replace(/\s/g, '');
+  const parts = raw.split('/');
+  if (parts.length !== 2) return null;
+  if (gene === 'CYP2D6' && parts.some(x => /xN$/i.test(x))) return { status:'indeterminate', message:'Unknown CYP2D6 copy number cannot be translated to a phenotype.' };
+  let score = 0;
+  for (const part of parts) {
+    const m = part.match(/^(\*\d+)(?:x(\d+))?$/i);
+    if (!m) return null;
+    const allele = m[1], copies = m[2] ? Number(m[2]) : 1;
+    if (!(allele in def.alleleActivity) || !Number.isInteger(copies) || copies < 1 || copies > (gene === 'CYP2D6' ? 6 : 1)) return null;
+    score += def.alleleActivity[allele] * copies;
+  }
+  let phenotype;
+  if (gene === 'CYP2D6') {
+    if (score === 0) phenotype = 'Poor Metabolizer';
+    else if (score < 1.25) phenotype = 'Intermediate Metabolizer';
+    else if (score <= 2.25) phenotype = 'Normal Metabolizer';
+    else phenotype = 'Ultrarapid Metabolizer';
+  } else {
+    if (score <= 0.5) phenotype = 'Poor Metabolizer';
+    else if (score <= 1.5) phenotype = 'Intermediate Metabolizer';
+    else if (score === 2) phenotype = 'Normal Metabolizer';
+    else return { status:'indeterminate', message:'This CYP2C9 activity score is outside the supported phenotype translation.' };
+  }
+  return { diplotype:raw, phenotype, activityScore:score };
+}
+function assessGene(gene, diplotype, drug) {
+  const result = extraGenePhenotype(gene, diplotype);
+  if (!result) return { status:'unsupported_genotype', message:`${gene} diplotype is incomplete or not in this prototype's limited validated allele set.` };
+  if (result.status === 'indeterminate') return { status:'indeterminate', message:result.message };
+  const evidence = EXTRA_GENES[gene].evidence;
+  return {
+    status:'ok', gene, diplotype:result.diplotype, phenotype:result.phenotype,
+    activityScore:result.activityScore, drug:String(drug || 'Not evaluated'),
+    recommendation:'No drug-specific recommendation is provided for this gene in this prototype. This result is a genotype-to-phenotype educational interpretation only.',
+    strength:'Not assessed', category:'informational', context:'Genotype-to-phenotype interpretation only', flow:['Drug not evaluated','No drug-specific rule loaded'],
+    implication:EXTRA_GENES[gene].note, evidence,
+    ruleVersion:`${gene.toLowerCase()}-phenotype-reference-v1`,
+    limitations:[
+      'Educational prototype only; not a diagnosis or prescribing recommendation.',
+      'Only the explicitly listed allele set is supported; unlisted alleles return unsupported results.',
+      'A targeted genetic test may not detect all variants or structural changes.',
+      ...(gene === 'CYP2D6' ? ['CYP2D6 hybrid alleles, complex rearrangements, phasing, and uncertain copy-number configurations are not fully modeled. Do not infer a normal result when these data are unavailable.'] : []),
+      'Drug response also depends on other genes, co-medications, organ function, ancestry, and clinical context.'
+    ]
+  };
+}
+
+function assess(diplotype, drug, gene = 'CYP2C19') {
+  if (gene === 'CYP2D6' || gene === 'CYP2C9') return assessGene(gene, diplotype, drug);
   if (!diplotype || !drug) return { status: 'missing_data', message: 'Genotype and medication are both required.' };
   const phenotype = phenotypeForDiplotype(diplotype);
   if (!phenotype) {
@@ -161,4 +229,4 @@ function assess(diplotype, drug) {
   };
 }
 
-module.exports = { assess, phenotypeForDiplotype, parseDiplotype, SUPPORTED_ALLELES, SUPPORTED_DRUGS, ALLELE_FUNCTION, PHENOTYPES, GENOTYPES, MEDICATIONS, DRUGS };
+module.exports = { assess, EXTRA_GENES, extraGenePhenotype, phenotypeForDiplotype, parseDiplotype, SUPPORTED_ALLELES, SUPPORTED_DRUGS, ALLELE_FUNCTION, PHENOTYPES, GENOTYPES, MEDICATIONS, DRUGS };

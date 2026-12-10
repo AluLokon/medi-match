@@ -126,3 +126,32 @@ test('full flow through the API', async (t) => {
   await call('POST', '/api/logout', null, u1.cookie);
   assert.strictEqual((await call('GET', '/api/me', null, u1.cookie)).data.user, null);
 });
+
+
+test('CYP2D6 phenotype module handles supported alleles and copy-number examples', () => {
+  const { extraGenePhenotype } = require('./pgx');
+  assert.strictEqual(extraGenePhenotype('CYP2D6','*1/*1').phenotype, 'Normal Metabolizer');
+  assert.strictEqual(extraGenePhenotype('CYP2D6','*1/*4').phenotype, 'Intermediate Metabolizer');
+  assert.strictEqual(extraGenePhenotype('CYP2D6','*4/*4').phenotype, 'Poor Metabolizer');
+  assert.strictEqual(extraGenePhenotype('CYP2D6','*1x3/*1').phenotype, 'Ultrarapid Metabolizer');
+  assert.strictEqual(extraGenePhenotype('CYP2D6','*1xN/*4').status, 'indeterminate');
+  assert.strictEqual(extraGenePhenotype('CYP2D6','*1/*99'), null);
+});
+
+test('CYP2C9 phenotype module handles only supported alleles', () => {
+  const { extraGenePhenotype } = require('./pgx');
+  assert.strictEqual(extraGenePhenotype('CYP2C9','*1/*1').phenotype, 'Normal Metabolizer');
+  assert.strictEqual(extraGenePhenotype('CYP2C9','*1/*2').phenotype, 'Intermediate Metabolizer');
+  assert.strictEqual(extraGenePhenotype('CYP2C9','*2/*3').phenotype, 'Poor Metabolizer');
+  assert.strictEqual(extraGenePhenotype('CYP2C9','*1/*8'), null);
+});
+
+test('new genes provide phenotype interpretation only, never invented drug advice', () => {
+  for (const [gene,diplotype] of [['CYP2D6','*1/*4'],['CYP2C9','*1/*3']]) {
+    const r = assess(diplotype,'Warfarin',gene);
+    assert.strictEqual(r.status,'ok');
+    assert.strictEqual(r.gene,gene);
+    assert.strictEqual(r.category,'informational');
+    assert.match(r.recommendation,/No drug-specific recommendation/);
+  }
+});

@@ -203,7 +203,7 @@ if (!response.ok) {
       catch { return send(res, 500, { ok: false, database: 'error' }); }
     }
     if (p === '/api/config' && req.method === 'GET') {
-      return send(res, 200, { alleles: pgx.SUPPORTED_ALLELES, alleleFunctions: pgx.ALLELE_FUNCTION, genotypes: pgx.GENOTYPES, phenotypes: pgx.PHENOTYPES, medications: pgx.MEDICATIONS, aiAvailable: aiAvailable() });
+      return send(res, 200, { alleles: pgx.SUPPORTED_ALLELES, alleleFunctions: pgx.ALLELE_FUNCTION, genotypes: pgx.GENOTYPES, phenotypes: pgx.PHENOTYPES, medications: pgx.MEDICATIONS, genes: ['CYP2C19','CYP2D6','CYP2C9'], extraGenes: pgx.EXTRA_GENES, aiAvailable: aiAvailable() });
     }
 
     // --- auth ---
@@ -287,7 +287,7 @@ if (!response.ok) {
       const b = await readJson(req);
       const patient = db.prepare('SELECT id FROM patients WHERE id = ? AND user_id = ?').get(String(b.patientId || ''), user.id);
       if (!patient) return send(res, 404, { error: 'Patient not found.' });
-      const result = pgx.assess(b.diplotype, b.drug);
+      const result = pgx.assess(b.diplotype, b.drug, b.gene || 'CYP2C19');
       if (result.status !== 'ok') return send(res, 422, { error: result.message, status: result.status });
       const id = uid();
       db.prepare('INSERT INTO assessments (id,user_id,patient_id,diplotype,drug,result_json,rule_version) VALUES (?,?,?,?,?,?,?)')

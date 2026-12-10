@@ -1,3 +1,9 @@
-node_modules
+node_modules/
 .env
+.env.*
+!.env.example
+data.db
 data.db*
+*.sqlite
+*.sqlite3
+.DS_Store
