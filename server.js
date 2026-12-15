@@ -32,6 +32,7 @@ function createApp(dbFile) {
       reference TEXT NOT NULL, condition TEXT, age INTEGER CHECK (age BETWEEN 0 AND 120),
       sex TEXT CHECK (sex IN ('female','male','other')),
       consent_given INTEGER NOT NULL CHECK (consent_given = 1),
+      profile_json TEXT NOT NULL DEFAULT '{}',
       created_at TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS assessments (
       id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -47,6 +48,7 @@ function createApp(dbFile) {
   `);
 
   try { db.exec('ALTER TABLE patients ADD COLUMN condition TEXT'); } catch {} // upgrade older databases
+  try { db.exec("ALTER TABLE patients ADD COLUMN profile_json TEXT NOT NULL DEFAULT '{}'"); } catch {} // patient profile PDF fields
 
   const audit = (userId, action, type, id) =>
     db.prepare('INSERT INTO audit_logs (user_id, action, entity_type, entity_id) VALUES (?,?,?,?)').run(userId || null, action, type || null, id || null);
@@ -91,12 +93,12 @@ function createApp(dbFile) {
   };
   const shapeAssessment = (r) => ({
     id: r.id, patientId: r.patient_id, patientReference: r.reference,
-    patient: { reference: r.reference, age: r.p_age, sex: r.p_sex, condition: r.p_condition }, diplotype: r.diplotype, drug: r.drug,
+    patient: { reference: r.reference, age: r.p_age, sex: r.p_sex, condition: r.p_condition, profile: (() => { try { return JSON.parse(r.p_profile_json || '{}'); } catch { return {}; } })() }, diplotype: r.diplotype, drug: r.drug,
     result: JSON.parse(r.result_json), ruleVersion: r.rule_version,
     ai: { status: r.ai_status, explanation: r.ai_explanation, model: r.ai_model }, createdAt: r.created_at,
   });
   const loadAssessment = (id, userId) => {
-    const r = db.prepare('SELECT a.*, p.reference, p.age AS p_age, p.sex AS p_sex, p.condition AS p_condition FROM assessments a JOIN patients p ON p.id = a.patient_id WHERE a.id = ? AND a.user_id = ?').get(id, userId);
+    const r = db.prepare('SELECT a.*, p.reference, p.age AS p_age, p.sex AS p_sex, p.condition AS p_condition, p.profile_json AS p_profile_json FROM assessments a JOIN patients p ON p.id = a.patient_id WHERE a.id = ? AND a.user_id = ?').get(id, userId);
     return r ? shapeAssessment(r) : null;
   };
 
@@ -246,7 +248,7 @@ if (!response.ok) {
     if (!user) return send(res, 401, { error: 'Please sign in.' });
 
     if (p === '/api/patients' && req.method === 'GET') {
-      return send(res, 200, { patients: db.prepare('SELECT id, reference, age, sex, condition, created_at FROM patients WHERE user_id = ? ORDER BY created_at DESC').all(user.id) });
+      return send(res, 200, { patients: db.prepare('SELECT id, reference, age, sex, condition, profile_json, created_at FROM patients WHERE user_id = ? ORDER BY created_at DESC').all(user.id).map(row => ({ ...row, profile: (() => { try { return JSON.parse(row.profile_json || '{}'); } catch { return {}; } })() })) });
     }
     const readPatient = (b) => {
       const age = Number(b.age);
@@ -254,7 +256,21 @@ if (!response.ok) {
       if (!Number.isInteger(age) || age < 0 || age > 120) return { error: 'Age must be a whole number from 0 to 120.' };
       if (!['female', 'male', 'other'].includes(b.sex)) return { error: 'Select a sex.' };
       if (condition.length > 120) return { error: 'Condition is too long (max 120 characters).' };
-      return { age, sex: b.sex, condition: condition || null };
+      const source = b.profile && typeof b.profile === 'object' && !Array.isArray(b.profile) ? b.profile : {};
+      const allowed = ['name','heightCm','weightKg','bloodGroup','bloodPressure','heartRate','pulseRate','temperatureF','spo2','livingWith','healthInsurance','chiefComplaint','presentIllness','pastHistory','familyHistory','drugAllergies','tobaccoUse','alcoholUse','caffeine','cyp2c19','cyp2c9','cyp2d6','currentMedicine'];
+      const profile = {};
+      for (const key of allowed) {
+        const value = String(source[key] ?? '').trim();
+        if (value.length > 250) return { error: `Profile field ${key} is too long (max 250 characters).` };
+        profile[key] = value;
+      }
+      const numeric = [['heightCm',30,250],['weightKg',1,500],['heartRate',1,300],['temperatureF',80,115],['spo2',0,100]];
+      for (const [key,min,max] of numeric) if (profile[key] !== '') {
+        const n = Number(profile[key]);
+        if (!Number.isFinite(n) || n < min || n > max) return { error: `${key} must be between ${min} and ${max}.` };
+        profile[key] = String(n);
+      }
+      return { age, sex: b.sex, condition: condition || null, profile };
     };
     if (p === '/api/patients' && req.method === 'POST') {
       const b = await readJson(req);
@@ -263,20 +279,22 @@ if (!response.ok) {
       if (v2.error) return send(res, 400, { error: v2.error });
       const id = uid();
       const reference = /^MM-\d{4}-\d{4}$/.test(String(b.reference || '')) ? b.reference : 'MM-' + new Date().getFullYear() + '-' + String(crypto.randomInt(0, 10000)).padStart(4, '0');
-      db.prepare('INSERT INTO patients (id,user_id,reference,age,sex,condition,consent_given) VALUES (?,?,?,?,?,?,1)').run(id, user.id, reference, v2.age, v2.sex, v2.condition);
+      db.prepare('INSERT INTO patients (id,user_id,reference,age,sex,condition,consent_given,profile_json) VALUES (?,?,?,?,?,?,1,?)').run(id, user.id, reference, v2.age, v2.sex, v2.condition, JSON.stringify(v2.profile));
       audit(user.id, 'create_patient', 'patient', id);
-      return send(res, 201, { patient: { id, reference, age: v2.age, sex: v2.sex, condition: v2.condition } });
+      return send(res, 201, { patient: { id, reference, age: v2.age, sex: v2.sex, condition: v2.condition, profile: v2.profile } });
     }
     let m = p.match(/^\/api\/patients\/([\w-]+)$/);
     if (m && req.method === 'PUT') {
       const b = await readJson(req);
       const v2 = readPatient(b);
       if (v2.error) return send(res, 400, { error: v2.error });
-      const r = db.prepare('UPDATE patients SET age = ?, sex = ?, condition = ? WHERE id = ? AND user_id = ?').run(v2.age, v2.sex, v2.condition, m[1], user.id);
+      const existing = db.prepare('SELECT profile_json FROM patients WHERE id = ? AND user_id = ?').get(m[1], user.id);
+      const profileJson = b.profile && typeof b.profile === 'object' && !Array.isArray(b.profile) ? JSON.stringify(v2.profile) : (existing?.profile_json || '{}');
+      const r = db.prepare('UPDATE patients SET age = ?, sex = ?, condition = ?, profile_json = ? WHERE id = ? AND user_id = ?').run(v2.age, v2.sex, v2.condition, profileJson, m[1], user.id);
       if (!r.changes) return send(res, 404, { error: 'Not found' });
       audit(user.id, 'update_patient', 'patient', m[1]);
-      const row = db.prepare('SELECT id, reference, age, sex, condition FROM patients WHERE id = ?').get(m[1]);
-      return send(res, 200, { patient: row });
+      const row = db.prepare('SELECT id, reference, age, sex, condition, profile_json FROM patients WHERE id = ?').get(m[1]);
+      return send(res, 200, { patient: { ...row, profile: (() => { try { return JSON.parse(row.profile_json || '{}'); } catch { return {}; } })() } });
     }
     if (m && req.method === 'DELETE') {
       const r = db.prepare('DELETE FROM patients WHERE id = ? AND user_id = ?').run(m[1], user.id);
@@ -286,7 +304,7 @@ if (!response.ok) {
     }
 
     if (p === '/api/assessments' && req.method === 'GET') {
-      const rows = db.prepare('SELECT a.*, p.reference, p.age AS p_age, p.sex AS p_sex, p.condition AS p_condition FROM assessments a JOIN patients p ON p.id = a.patient_id WHERE a.user_id = ? ORDER BY a.created_at DESC').all(user.id);
+      const rows = db.prepare('SELECT a.*, p.reference, p.age AS p_age, p.sex AS p_sex, p.condition AS p_condition, p.profile_json AS p_profile_json FROM assessments a JOIN patients p ON p.id = a.patient_id WHERE a.user_id = ? ORDER BY a.created_at DESC').all(user.id);
       return send(res, 200, { assessments: rows.map(shapeAssessment) });
     }
     if (p === '/api/assessments' && req.method === 'POST') {

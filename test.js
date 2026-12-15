@@ -62,7 +62,7 @@ test('unsupported drug, genotype and missing data are not given recommendations'
 });
 
 test('full flow through the API', async (t) => {
-  process.env.GEMINI_API_KEY = '';
+  delete process.env.GEMINI_API_KEY;
   const server = createApp(':memory:');
   await new Promise((r) => server.listen(0, r));
   const base = `http://localhost:${server.address().port}`;
@@ -84,9 +84,12 @@ test('full flow through the API', async (t) => {
 
   assert.strictEqual((await call('POST', '/api/patients', { age: 40, sex: 'female', consent: false }, u1.cookie)).status, 400);
   assert.strictEqual((await call('POST', '/api/patients', { age: 999, sex: 'female', consent: true }, u1.cookie)).status, 400);
-  const pat = await call('POST', '/api/patients', { age: 40, sex: 'female', condition: 'Acute coronary syndrome, post PCI', reference: 'MM-2026-1234', consent: true }, u1.cookie);
+  const pat = await call('POST', '/api/patients', { age: 40, sex: 'female', condition: 'Acute coronary syndrome, post PCI', reference: 'MM-2026-1234', profile: { name: 'Demo Person', heightCm: '170', weightKg: '72', bloodGroup: 'O+', cyp2d6: '*1/*4' }, consent: true }, u1.cookie);
   assert.strictEqual(pat.status, 201);
   assert.strictEqual(pat.data.patient.reference, 'MM-2026-1234');
+  assert.strictEqual(pat.data.patient.profile.heightCm, '170');
+  const patientList = await call('GET', '/api/patients', null, u1.cookie);
+  assert.strictEqual(patientList.data.patients[0].profile.weightKg, '72');
   assert.strictEqual((await call('PUT', `/api/patients/${pat.data.patient.id}`, { age: 41, sex: 'female', condition: '' }, u1.cookie)).data.patient.age, 41);
   const cfg = (await call('GET', '/api/config')).data;
   assert.strictEqual(cfg.genotypes.length, 10);
@@ -100,6 +103,8 @@ test('full flow through the API', async (t) => {
   assert.strictEqual(asmt.data.assessment.result.phenotype, 'Poor Metabolizer');
   assert.strictEqual(asmt.data.assessment.result.category, 'alternative');
   assert.strictEqual(asmt.data.assessment.patient.age, 41);
+  assert.strictEqual(asmt.data.assessment.patient.profile.name, 'Demo Person');
+  assert.strictEqual(asmt.data.assessment.patient.profile.cyp2d6, '*1/*4');
   assert.strictEqual((await call('POST', '/api/assessments', { patientId: pat.data.patient.id, diplotype: '*1/*1', drug: 'Sertraline' }, u1.cookie)).status, 422);
   const ppi = await call('POST', '/api/assessments', { patientId: pat.data.patient.id, diplotype: '*1/*17', drug: 'Omeprazole' }, u1.cookie);
   assert.strictEqual(ppi.status, 201);
