@@ -1,11 +1,17 @@
+
 {
   "name": "medi-match-ai",
   "version": "1.0.0",
-  "description": "Educational pharmacogenomics app (CYP2C19 and clopidogrel)",
+  "description": "Educational pharmacogenomics app (CYP2C19, CYP2D6 and CYP2C9)",
   "private": true,
-  "engines": { "node": ">=22.5" },
+  "engines": {
+    "node": ">=22.5"
+  },
   "scripts": {
     "start": "node server.js",
     "test": "node --test"
+  },
+  "dependencies": {
+    "pg": "^8.16.3"
   }
 }
