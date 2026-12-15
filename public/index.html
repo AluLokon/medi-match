@@ -287,7 +287,7 @@ function patientStep() {
       <div><label class="f">Sex</label><select id="sex"><option value="">Select</option>${['female','male','other'].map(s=>`<option value="${s}" ${f.sex===s?'selected':''}>${s[0].toUpperCase()+s.slice(1)}</option>`).join('')}</select></div></div></div>
     <div class="card"><div class="ch"><div class="ci">🩺</div><div><h3>Patient profile details</h3><p>Optional details shown in the separate Patient Profile PDF</p></div></div>
       <div class="fr c3">
-       ${[['heightCm','Height (cm)','number','e.g. 170'],['weightKg','Weight (kg)','number','e.g. 72'],['bloodGroup','Blood Group','text','e.g. O+'],['bloodPressure','Blood Pressure','text','e.g. 120/80'],['heartRate','Heart Rate (bpm)','number','e.g. 78'],['pulseRate','Pulse Rate','text','e.g. 78/min – Regular'],['temperatureF','Temperature (°F)','number','e.g. 98.4'],['spo2','SpO₂ (%)','number','e.g. 98'],['livingWith','Living With','text','e.g. Family'],['healthInsurance','Health Insurance','text','e.g. Yes / No'],['chiefComplaint','Chief Complaint','text','Enter chief complaint'],['presentIllness','Present Illness','text','Brief present illness'],['pastHistory','Past Medical History','text','Relevant history'],['familyHistory','Family History','text','Relevant family history'],['drugAllergies','Drug Allergies','text','e.g. No known drug allergy'],['tobaccoUse','Tobacco Use','text','e.g. No'],['alcoholUse','Alcohol Use','text','e.g. No'],['caffeine','Caffeine','text','e.g. 2 cups/day'],['cyp2c19','CYP2C19 Genotype','text','e.g. *1/*2'],['cyp2c9','CYP2C9 Genotype','text','e.g. *1/*1'],['cyp2d6','CYP2D6 Genotype','text','e.g. *1/*4'],['currentMedicine','Current Medicine','text','Enter current medicine']].map(([key,label,type,placeholder])=>`<div><label class="f">${label}</label><input type="${type}" ${type==='number'?'step="any"':''} data-profile="${key}" placeholder="${placeholder}" value="${esc(f.profile?.[key]||'')}"></div>`).join('')}
+       ${[['heightCm','Height (cm)','number','e.g. 170'],['weightKg','Weight (kg)','number','e.g. 72'],['bloodGroup','Blood Group','text','e.g. O+'],['bloodPressure','Blood Pressure','text','e.g. 120/80'],['heartRate','Heart Rate (bpm)','number','e.g. 78'],['pulseRate','Pulse Rate','text','e.g. 78/min – Regular'],['temperatureF','Temperature (°F)','number','e.g. 98.4'],['spo2','SpO₂ (%)','number','e.g. 98'],['presentIllness','Present Illness','text','Brief present illness'],['pastHistory','Past Medical History','text','Relevant history'],['familyHistory','Family History','text','Relevant family history'],['drugAllergies','Drug Allergies','text','e.g. No known drug allergy'],['currentMedicine','Current Medicine','text','Enter current medicine']].map(([key,label,type,placeholder])=>`<div><label class="f">${label}</label><input type="${type}" ${type==='number'?'step="any"':''} data-profile="${key}" placeholder="${placeholder}" value="${esc(f.profile?.[key]||'')}"></div>`).join('')}
       </div></div>
     <div class="card"><div class="ch"><div class="ci">📋</div><div><h3>Clinical details</h3><p>Condition and therapy</p></div></div>
       <div class="fr c2"><div><label class="f">Medical condition (optional)</label><input type="text" id="cond" list="conds" placeholder="Type or choose a condition" value="${esc(f.condition)}" maxlength="120"><datalist id="conds">${CONDITIONS.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
@@ -306,7 +306,7 @@ function patientStep() {
   const pv = () => { read(); $('#pv-id').textContent = f.reference; $('#pv-age').textContent = f.age ? f.age+' yrs' : '–'; $('#pv-sex').textContent = f.sex ? f.sex[0].toUpperCase()+f.sex.slice(1) : '–'; $('#pv-cond').textContent = f.condition || '–'; $('#pv-med').textContent = f.medication || '–'; };
   ['age','sex','cond','med'].forEach((id) => $('#'+id).addEventListener('input', pv)); document.querySelectorAll('[data-profile]').forEach(el => el.addEventListener('input', read)); pv();
   $('#reroll').onclick = () => { f.reference = newRef(); $('#pid').value = f.reference; pv(); };
-  $('#sample').onclick = () => { Object.assign(f, { age:52, sex:'male', condition:CONDITIONS[0], medication:'Clopidogrel', profile:{name:'Demo Patient',heightCm:'170',weightKg:'72',bloodGroup:'O+',bloodPressure:'130/85',heartRate:'78',pulseRate:'78/min – Regular',temperatureF:'98.4',spo2:'98',livingWith:'Family',healthInsurance:'Yes',chiefComplaint:'Post-angioplasty follow-up',presentIllness:'Angioplasty follow-up',pastHistory:'Hypertension',familyHistory:'Not provided',drugAllergies:'No known drug allergy',tobaccoUse:'No',alcoholUse:'No',caffeine:'2 cups/day'} }); patientStep(); };
+  $('#sample').onclick = () => { Object.assign(f, { age:52, sex:'male', condition:CONDITIONS[0], medication:'Clopidogrel', profile:{name:'Demo Patient',heightCm:'170',weightKg:'72',bloodGroup:'O+',bloodPressure:'130/85',heartRate:'78',pulseRate:'78/min – Regular',temperatureF:'98.4',spo2:'98',presentIllness:'Angioplasty follow-up',pastHistory:'Hypertension',familyHistory:'Not provided',drugAllergies:'No known drug allergy',currentMedicine:'Not provided'} }); patientStep(); };
   $('#next').onclick = async () => {
     read();
     try {
@@ -461,6 +461,8 @@ function results() {
 // ---------- step 5: report ----------
 function report() {
   const a = state.assessment, r = a.result, p = a.patient;
+  const d = p.profile || {};
+  const profileField = (label, key, unit='') => `<div><small>${label}</small><b>${esc(d[key] || 'Not provided')}${d[key] && unit ? ' ' + unit : ''}</b></div>`;
   appShell(5, `<div class="noprint"><div class="kicker">STEP 05 · PATIENT REPORT</div><h1 class="title">Pharmacogenomic patient report</h1>
     <div style="display:flex;justify-content:space-between;gap:20px;align-items:flex-end;flex-wrap:wrap;margin-bottom:26px"><p class="sub" style="margin:0">Review the summary, then save it as a PDF to share with the reviewing healthcare professional.</p>
     <div style="display:flex;gap:10px"><button class="btn light" id="print">🖨 Print</button><button class="btn light" id="profilePdf">⬇ Download Patient Profile</button><button class="btn primary" id="dl">⬇ Download PDF</button></div></div></div>
@@ -469,6 +471,16 @@ function report() {
      <div><small>Patient ID</small><b class="mono">${esc(p.reference)}</b></div><div><small>Age</small><b>${esc(p.age)} years</b></div>
      <div><small>Sex</small><b style="text-transform:capitalize">${esc(p.sex)}</b></div><div><small>Medical condition</small><b>${esc(p.condition || 'Not provided')}</b></div>
      <div><small>Medication evaluated</small><b>${esc(r.drug)}</b></div></div>
+    <div class="rs">Additional patient details</div><div class="rg">
+     ${profileField('Patient name','name')}
+     ${profileField('Height','heightCm','cm')}${profileField('Weight','weightKg','kg')}
+     ${profileField('Blood group','bloodGroup')}${profileField('Blood pressure','bloodPressure','mmHg')}
+     ${profileField('Heart rate','heartRate','bpm')}${profileField('Pulse rate','pulseRate')}
+     ${profileField('Temperature','temperatureF','°F')}${profileField('SpO₂','spo2','%')}
+     ${profileField('Present illness','presentIllness')}${profileField('Past medical history','pastHistory')}
+     ${profileField('Family history','familyHistory')}${profileField('Drug allergies','drugAllergies')}
+     ${profileField('Current medicine','currentMedicine')}
+    </div>
     <div class="rs">Genetic findings</div><div class="rg"><div><small>Gene</small><b>${esc(r.gene)}</b></div><div><small>Genotype</small><b class="mono">${esc(r.diplotype)}</b></div><div><small>Phenotype</small><b>${esc(r.phenotype)}</b></div><div><small>Rule version</small><b class="mono">${esc(a.ruleVersion)}</b></div></div>
     <div class="rs">Guideline interpretation (verified rule engine)</div><div class="rbody"><b>${esc(r.recommendation)}</b><br>${esc(r.implication||'')}<br><span style="color:var(--muted)">Strength of recommendation: ${esc(r.strength)}</span></div>
     <div class="rs">Evidence</div><div class="rbody">${esc(r.evidence.source)}: ${esc(r.evidence.guideline)} (${esc(r.evidence.version)})<br>${esc(r.evidence.citation)}<br><span style="color:var(--muted)">${esc(r.evidence.url)}</span></div>
@@ -495,12 +507,9 @@ function downloadPatientProfile(assessment) {
   <div class="section">Patient Information</div><div class="fields">
   <div class="field"><span>Name</span><b>${val('name')}</b></div><div class="field"><span>Patient ID</span><b>${esc(p.reference||'Not provided')}</b></div>
   <div class="field"><span>Age</span><b>${esc(p.age??'Not provided')} years</b></div><div class="field"><span>Gender</span><b>${esc(p.sex||'Not provided')}</b></div>
-  <div class="field"><span>Date</span><b>${new Date().toLocaleDateString()}</b></div><div class="field"><span>Living With</span><b>${val('livingWith')}</b></div>
-  <div class="field"><span>Health Insurance</span><b>${val('healthInsurance')}</b></div></div>
+  <div class="field"><span>Date</span><b>${new Date().toLocaleDateString()}</b></div></div>
   <div class="section">Vitals & Blood Group</div><div class="fields">${rows([['Height','heightCm','cm'],['Weight','weightKg','kg'],['Blood Group','bloodGroup'],['Blood Pressure','bloodPressure','mmHg'],['Heart Rate','heartRate','bpm'],['Pulse Rate','pulseRate'],['Temperature','temperatureF','°F'],['SpO₂','spo2','%']])}</div>
-  <div class="section">Medical History</div><div class="fields">${rows([['Chief Complaint','chiefComplaint'],['Present Illness','presentIllness'],['Past History','pastHistory'],['Family History','familyHistory'],['Drug Allergies','drugAllergies']])}</div>
-  <div class="section">Genetic Information (PGx Report – Genotype Only)</div><div class="fields">${rows([['CYP2C19','cyp2c19'],['CYP2C9','cyp2c9'],['CYP2D6','cyp2d6'],['Current Medicine','currentMedicine']])}</div>
-  <div class="section">Social History</div><div class="fields">${rows([['Tobacco Use','tobaccoUse'],['Alcohol Use','alcoholUse'],['Caffeine','caffeine']])}</div>
+  <div class="section">Medical History</div><div class="fields">${rows([['Present Illness','presentIllness'],['Past Medical History','pastHistory'],['Family History','familyHistory'],['Drug Allergies','drugAllergies'],['Current Medicine','currentMedicine']])}</div>
   <p class="note">Note: This is an educational demo profile, not a real medical record or clinical recommendation.</p><div class="footer">Generated for Project Demo &nbsp;|&nbsp; MEDI-MATCH AI</div></main></body></html>`;
   const w = window.open('', '_blank');
   if (!w) { alert('Please allow pop-ups to generate the Patient Profile PDF.'); return; }
