@@ -194,3 +194,30 @@ test('CYP2C19 uncertain and likely-poor phenotypes never crash or receive a drug
   assert.strictEqual(assess('*1/*12','Clopidogrel').status, 'indeterminate');
   assert.strictEqual(assess('*2/*9','Clopidogrel').status, 'indeterminate');
 });
+
+test('Super Admin has separate login and protected cross-account dashboard', async (t) => {
+  const oldEmail = process.env.ADMIN_EMAIL, oldPassword = process.env.ADMIN_PASSWORD;
+  process.env.ADMIN_EMAIL = 'root@example.test';
+  process.env.ADMIN_PASSWORD = 'StrongTestPassword!123';
+  const app = createApp(':memory:');
+  await new Promise((resolve) => app.listen(0, resolve));
+  const base = `http://localhost:${app.address().port}`;
+  t.after(async () => {
+    await new Promise(resolve => app.close(resolve));
+    if (oldEmail === undefined) delete process.env.ADMIN_EMAIL; else process.env.ADMIN_EMAIL = oldEmail;
+    if (oldPassword === undefined) delete process.env.ADMIN_PASSWORD; else process.env.ADMIN_PASSWORD = oldPassword;
+  });
+  const call = async (method, path, body, cookie) => {
+    const r = await fetch(base + path, { method, headers: { 'Content-Type':'application/json', ...(cookie ? { Cookie:cookie } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status:r.status, data:await r.json(), cookie:(r.headers.get('set-cookie')||'').split(';')[0] };
+  };
+  assert.strictEqual((await call('GET','/api/admin/dashboard')).status,401);
+  assert.strictEqual((await call('POST','/api/admin/login',{email:'root@example.test',password:'bad'})).status,401);
+  const login = await call('POST','/api/admin/login',{email:'root@example.test',password:'StrongTestPassword!123'});
+  assert.strictEqual(login.status,200);
+  assert.strictEqual((await call('GET','/api/admin/dashboard',null,login.cookie)).data.counts.patients,0);
+  assert.strictEqual((await call('GET','/api/admin/patients',null,login.cookie)).status,200);
+  assert.strictEqual((await call('GET','/api/admin/me',null,login.cookie)).data.admin.email,'root@example.test');
+  assert.strictEqual((await call('POST','/api/admin/logout',null,login.cookie)).status,200);
+  assert.strictEqual((await call('GET','/api/admin/dashboard',null,login.cookie)).status,401);
+});

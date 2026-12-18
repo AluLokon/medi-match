@@ -78,7 +78,26 @@ function createApp(dbFile) {
           id BIGSERIAL PRIMARY KEY, user_id TEXT, action TEXT NOT NULL,
           entity_type TEXT, entity_id TEXT, ts TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
         );
-        CREATE INDEX IF NOT EXISTS idx_patients_user ON patients(user_id);
+        CREATE TABLE IF NOT EXISTS admin_sessions (
+          token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires_at BIGINT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS hospitals (
+          id TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT UNIQUE, city TEXT, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS admissions (
+          id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+          hospital_id TEXT REFERENCES hospitals(id) ON DELETE SET NULL,
+          admission_reason TEXT NOT NULL, admitted_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+          status TEXT NOT NULL DEFAULT 'admitted'
+        );
+        CREATE TABLE IF NOT EXISTS therapies (
+          id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+          hospital_id TEXT REFERENCES hospitals(id) ON DELETE SET NULL,
+          therapy_name TEXT NOT NULL, notes TEXT, created_by TEXT, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_admissions_patient ON admissions(patient_id);
+        CREATE INDEX IF NOT EXISTS idx_therapies_patient ON therapies(patient_id);
+      CREATE INDEX IF NOT EXISTS idx_patients_user ON patients(user_id);
         CREATE INDEX IF NOT EXISTS idx_assess_user ON assessments(user_id);
       `);
     })();
@@ -108,6 +127,20 @@ function createApp(dbFile) {
       CREATE TABLE IF NOT EXISTS audit_logs (
         id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, action TEXT NOT NULL,
         entity_type TEXT, entity_id TEXT, ts TEXT DEFAULT CURRENT_TIMESTAMP);
+        CREATE TABLE IF NOT EXISTS admin_sessions (
+        token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS hospitals (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT UNIQUE, city TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+      CREATE TABLE IF NOT EXISTS admissions (
+        id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+        hospital_id TEXT REFERENCES hospitals(id) ON DELETE SET NULL,
+        admission_reason TEXT NOT NULL, admitted_at TEXT DEFAULT CURRENT_TIMESTAMP, status TEXT NOT NULL DEFAULT 'admitted');
+      CREATE TABLE IF NOT EXISTS therapies (
+        id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+        hospital_id TEXT REFERENCES hospitals(id) ON DELETE SET NULL,
+        therapy_name TEXT NOT NULL, notes TEXT, created_by TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+      CREATE INDEX IF NOT EXISTS idx_admissions_patient ON admissions(patient_id);
+      CREATE INDEX IF NOT EXISTS idx_therapies_patient ON therapies(patient_id);
       CREATE INDEX IF NOT EXISTS idx_patients_user ON patients(user_id);
       CREATE INDEX IF NOT EXISTS idx_assess_user ON assessments(user_id);
     `);
@@ -153,6 +186,21 @@ function createApp(dbFile) {
     const t = getCookie(req, 'sid');
     if (!t) return null;
     return await db.get('SELECT u.id, u.name, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', sha(t), Date.now());
+  };
+  const getAdmin = async (req) => {
+    const t = getCookie(req, 'admin_sid');
+    if (!t) return null;
+    return await db.get('SELECT email FROM admin_sessions WHERE token_hash = ? AND expires_at > ?', sha(t), Date.now());
+  };
+  const startAdminSession = async (res, email) => {
+    const token = crypto.randomBytes(32).toString('hex');
+    await db.run('INSERT INTO admin_sessions VALUES (?,?,?)', sha(token), email, Date.now() + 4 * 3600 * 1000);
+    return { 'Set-Cookie': `admin_sid=${token}; Max-Age=14400; ${cookieAttrs()}` };
+  };
+  const adminRequired = async (req, res) => {
+    const admin = await getAdmin(req);
+    if (!admin) { send(res, 401, { error: 'Super Admin sign-in required.' }); return null; }
+    return admin;
   };
   const cookieAttrs = () => 'Path=/; HttpOnly; SameSite=Lax' + (process.env.NODE_ENV === 'production' ? '; Secure' : '');
   const startSession = async (res, userId) => {
@@ -272,6 +320,10 @@ if (!response.ok) {
       res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
       return fs.createReadStream(imagePath).pipe(res);
     }
+    if (req.method === 'GET' && (p === '/admin' || p === '/admin/' || p === '/admin/login')) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(fs.readFileSync(path.join(__dirname, 'public', 'admin.html')));
+    }
     if (!p.startsWith('/api/')) return send(res, 404, { error: 'Not found' });
 
     // CSRF: reject cross-origin state-changing requests
@@ -286,6 +338,70 @@ if (!response.ok) {
     }
     if (p === '/api/config' && req.method === 'GET') {
       return send(res, 200, { alleles: pgx.SUPPORTED_ALLELES, alleleFunctions: pgx.ALLELE_FUNCTION, genotypes: pgx.GENOTYPES, phenotypes: pgx.PHENOTYPES, medications: pgx.MEDICATIONS, genes: ['CYP2C19', ...Object.keys(pgx.EXTRA_GENES)], extraGenes: pgx.EXTRA_GENES, aiAvailable: aiAvailable() });
+    }
+
+    // --- separate Super Admin authentication and read-only oversight APIs ---
+    if (p === '/api/admin/login' && req.method === 'POST') {
+      if (limited('admin-login:' + ip, 8, 60_000)) return send(res, 429, { error: 'Too many admin login attempts. Try again later.' });
+      const b = await readJson(req);
+      const configuredEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+      const configuredPassword = String(process.env.ADMIN_PASSWORD || '');
+      const email = String(b.email || '').trim().toLowerCase();
+      const password = String(b.password || '');
+      if (!configuredEmail || !configuredPassword) return send(res, 503, { error: 'Admin credentials are not configured on the server.' });
+      const emailOk = email === configuredEmail;
+      const a = Buffer.from(password), expected = Buffer.from(configuredPassword);
+      const passwordOk = a.length === expected.length && crypto.timingSafeEqual(a, expected);
+      if (!emailOk || !passwordOk) return send(res, 401, { error: 'Invalid admin email or password.' });
+      await db.run('DELETE FROM admin_sessions WHERE expires_at <= ?', Date.now());
+      await db.run('INSERT INTO audit_logs (user_id, action, entity_type, entity_id) VALUES (?,?,?,?)', null, 'admin_login', 'admin', email);
+      return send(res, 200, { admin: { email } }, await startAdminSession(res, email));
+    }
+    if (p === '/api/admin/logout' && req.method === 'POST') {
+      const token = getCookie(req, 'admin_sid');
+      if (token) await db.run('DELETE FROM admin_sessions WHERE token_hash = ?', sha(token));
+      return send(res, 200, { ok: true }, { 'Set-Cookie': `admin_sid=; Max-Age=0; ${cookieAttrs()}` });
+    }
+    if (p.startsWith('/api/admin/')) {
+      const admin = await adminRequired(req, res);
+      if (!admin) return;
+      if (p === '/api/admin/me' && req.method === 'GET') return send(res, 200, { admin: { email: admin.email } });
+      if (p === '/api/admin/dashboard' && req.method === 'GET') {
+        const [users, patients, assessments, hospitals, admissions, therapies] = await Promise.all([
+          db.get('SELECT COUNT(*) AS n FROM users'), db.get('SELECT COUNT(*) AS n FROM patients'),
+          db.get('SELECT COUNT(*) AS n FROM assessments'), db.get('SELECT COUNT(*) AS n FROM hospitals'),
+          db.get('SELECT COUNT(*) AS n FROM admissions'), db.get('SELECT COUNT(*) AS n FROM therapies')
+        ]);
+        await db.run('INSERT INTO audit_logs (user_id, action, entity_type, entity_id) VALUES (?,?,?,?)', null, 'admin_view_dashboard', 'admin', admin.email);
+        return send(res, 200, { counts: { users:Number(users.n), patients:Number(patients.n), assessments:Number(assessments.n), hospitals:Number(hospitals.n), admissions:Number(admissions.n), therapies:Number(therapies.n) } });
+      }
+      if (p === '/api/admin/patients' && req.method === 'GET') {
+        const rows = await db.all(`SELECT p.id, p.reference, p.age, p.sex, p.condition, p.profile_json, p.consent_given, p.created_at,
+          u.name AS owner_name, u.email AS owner_email,
+          (SELECT COUNT(*) FROM assessments a WHERE a.patient_id = p.id) AS assessment_count,
+          (SELECT COUNT(*) FROM admissions ad WHERE ad.patient_id = p.id) AS admission_count,
+          (SELECT COUNT(*) FROM therapies th WHERE th.patient_id = p.id) AS therapy_count
+          FROM patients p JOIN users u ON u.id = p.user_id ORDER BY p.created_at DESC LIMIT 500`);
+        await db.run('INSERT INTO audit_logs (user_id, action, entity_type, entity_id) VALUES (?,?,?,?)', null, 'admin_view_patients', 'patient', 'all');
+        return send(res, 200, { patients: rows.map(r => ({ ...r, profile: (() => { try { return JSON.parse(r.profile_json || '{}'); } catch { return {}; } })() })) });
+      }
+      if (p === '/api/admin/hospitals' && req.method === 'GET') return send(res, 200, { hospitals: await db.all('SELECT * FROM hospitals ORDER BY created_at DESC') });
+      if (p === '/api/admin/admissions' && req.method === 'GET') {
+        const rows = await db.all(`SELECT ad.*, p.reference, p.age, p.sex, h.name AS hospital_name FROM admissions ad JOIN patients p ON p.id=ad.patient_id LEFT JOIN hospitals h ON h.id=ad.hospital_id ORDER BY ad.admitted_at DESC LIMIT 500`);
+        await db.run('INSERT INTO audit_logs (user_id, action, entity_type, entity_id) VALUES (?,?,?,?)', null, 'admin_view_admissions', 'admission', 'all');
+        return send(res, 200, { admissions: rows });
+      }
+      if (p === '/api/admin/therapies' && req.method === 'GET') {
+        const rows = await db.all(`SELECT th.*, p.reference, h.name AS hospital_name FROM therapies th JOIN patients p ON p.id=th.patient_id LEFT JOIN hospitals h ON h.id=th.hospital_id ORDER BY th.created_at DESC LIMIT 500`);
+        await db.run('INSERT INTO audit_logs (user_id, action, entity_type, entity_id) VALUES (?,?,?,?)', null, 'admin_view_therapies', 'therapy', 'all');
+        return send(res, 200, { therapies: rows });
+      }
+      if (p === '/api/admin/audit-logs' && req.method === 'GET') {
+        const logs = await db.all('SELECT id, user_id, action, entity_type, entity_id, ts FROM audit_logs ORDER BY ts DESC LIMIT 300');
+        await db.run('INSERT INTO audit_logs (user_id, action, entity_type, entity_id) VALUES (?,?,?,?)', null, 'admin_view_audit_logs', 'audit_log', 'all');
+        return send(res, 200, { logs });
+      }
+      return send(res, 404, { error: 'Admin endpoint not found.' });
     }
 
     // --- auth ---
