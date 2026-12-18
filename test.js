@@ -221,3 +221,89 @@ test('Super Admin has separate login and protected cross-account dashboard', asy
   assert.strictEqual((await call('POST','/api/admin/logout',null,login.cookie)).status,200);
   assert.strictEqual((await call('GET','/api/admin/dashboard',null,login.cookie)).status,401);
 });
+
+
+test('Admin hospital/admission management and hospital-scoped clinician therapy access', async (t) => {
+  const oldEmail = process.env.ADMIN_EMAIL, oldPassword = process.env.ADMIN_PASSWORD;
+  process.env.ADMIN_EMAIL = 'admin@medi-match.test';
+  process.env.ADMIN_PASSWORD = 'TestOnly-Strong-Admin-Password-2026!';
+  const app = createApp(':memory:');
+  await new Promise(resolve => app.listen(0, resolve));
+  const base = `http://localhost:${app.address().port}`;
+  t.after(async () => {
+    await new Promise(resolve => app.close(resolve));
+    if (oldEmail === undefined) delete process.env.ADMIN_EMAIL; else process.env.ADMIN_EMAIL = oldEmail;
+    if (oldPassword === undefined) delete process.env.ADMIN_PASSWORD; else process.env.ADMIN_PASSWORD = oldPassword;
+  });
+  const call = async (method, path, body, cookie) => {
+    const r = await fetch(base + path, {
+      method,
+      headers: { 'Content-Type':'application/json', ...(cookie ? { Cookie:cookie } : {}) },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    return { status:r.status, data:await r.json(), cookie:(r.headers.get('set-cookie')||'').split(';')[0] };
+  };
+
+  // Create ordinary app accounts and a patient record first.
+  const clinicianUser = await call('POST','/api/register',{name:'Dr Demo',email:'doctor@hospital.test',password:'password123'});
+  const patientUser = await call('POST','/api/register',{name:'Patient Demo',email:'patient@hospital.test',password:'password123'});
+  assert.strictEqual(clinicianUser.status,201);
+  assert.strictEqual(patientUser.status,201);
+  const patient = await call('POST','/api/patients',{
+    age:38,sex:'female',condition:'Demo condition',reference:'MM-2026-7788',
+    profile:{name:'Synthetic Patient',cyp2c19:'*1/*2'},consent:true
+  },patientUser.cookie);
+  assert.strictEqual(patient.status,201);
+
+  // Only the Super Admin can create hospitals, admissions and clinician assignments.
+  assert.strictEqual((await call('POST','/api/admin/hospitals',{name:'Unauthorized Hospital'})).status,401);
+  const admin = await call('POST','/api/admin/login',{email:'admin@medi-match.test',password:'TestOnly-Strong-Admin-Password-2026!'});
+  assert.strictEqual(admin.status,200);
+  const hospital = await call('POST','/api/admin/hospitals',{name:'Demo Genomics Hospital',code:'DGH01',city:'Bhubaneswar'},admin.cookie);
+  assert.strictEqual(hospital.status,201);
+  const hospitalId = hospital.data.hospital.id;
+  assert.strictEqual((await call('POST','/api/admin/hospitals',{name:'Duplicate Code',code:'DGH01'},admin.cookie)).status,409);
+
+  const assigned = await call('POST','/api/admin/clinicians',{email:'doctor@hospital.test',hospitalId},admin.cookie);
+  assert.strictEqual(assigned.status,200);
+  const admission = await call('POST','/api/admin/admissions',{
+    patientReference:'MM-2026-7788',hospitalId,admissionReason:'Synthetic demo admission',status:'admitted'
+  },admin.cookie);
+  assert.strictEqual(admission.status,201);
+
+  // A normal account cannot access clinician endpoints until assigned.
+  assert.strictEqual((await call('GET','/api/clinician/me',null,patientUser.cookie)).status,403);
+  const clinician = await call('GET','/api/clinician/me',null,clinicianUser.cookie);
+  assert.strictEqual(clinician.status,200);
+  assert.strictEqual(clinician.data.clinician.hospitalId,hospitalId);
+  const admittedPatients = await call('GET','/api/clinician/patients',null,clinicianUser.cookie);
+  assert.strictEqual(admittedPatients.data.patients.length,1);
+  const therapy = await call('POST','/api/clinician/therapies',{
+    patientId:patient.data.patient.id,therapyName:'Medication review documentation',notes:'Synthetic educational record'
+  },clinicianUser.cookie);
+  assert.strictEqual(therapy.status,201);
+  const therapyId = therapy.data.therapy.id;
+  const updated = await call('PUT',`/api/clinician/therapies/${therapyId}`,{
+    therapyName:'Updated medication review record',notes:'Updated synthetic note'
+  },clinicianUser.cookie);
+  assert.strictEqual(updated.status,200);
+  assert.strictEqual(updated.data.therapy.therapy_name,'Updated medication review record');
+
+  // A clinician assigned to a different hospital cannot view or edit this hospital's therapy.
+  const otherUser = await call('POST','/api/register',{name:'Other Clinician',email:'other@hospital.test',password:'password123'});
+  const otherHospital = await call('POST','/api/admin/hospitals',{name:'Other Hospital',code:'OTH01'},admin.cookie);
+  await call('POST','/api/admin/clinicians',{email:'other@hospital.test',hospitalId:otherHospital.data.hospital.id},admin.cookie);
+  assert.strictEqual((await call('GET','/api/clinician/patients',null,otherUser.cookie)).data.patients.length,0);
+  assert.strictEqual((await call('PUT',`/api/clinician/therapies/${therapyId}`,{
+    therapyName:'Unauthorized edit',notes:''
+  },otherUser.cookie)).status,404);
+
+  // Admin can inspect the complete patient record; access is written to audit logs.
+  const detail = await call('GET',`/api/admin/patients/${patient.data.patient.id}`,null,admin.cookie);
+  assert.strictEqual(detail.status,200);
+  assert.strictEqual(detail.data.patient.profile.cyp2c19,'*1/*2');
+  assert.strictEqual(detail.data.patient.admissions.length,1);
+  assert.strictEqual(detail.data.patient.therapies.length,1);
+  const logs = await call('GET','/api/admin/audit-logs',null,admin.cookie);
+  assert.ok(logs.data.logs.some(x=>x.action==='admin_view_patient_detail'));
+});

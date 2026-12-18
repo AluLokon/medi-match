@@ -95,9 +95,11 @@ function createApp(dbFile) {
           hospital_id TEXT REFERENCES hospitals(id) ON DELETE SET NULL,
           therapy_name TEXT NOT NULL, notes TEXT, created_by TEXT, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
         );
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user';
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS hospital_id TEXT REFERENCES hospitals(id) ON DELETE SET NULL;
         CREATE INDEX IF NOT EXISTS idx_admissions_patient ON admissions(patient_id);
         CREATE INDEX IF NOT EXISTS idx_therapies_patient ON therapies(patient_id);
-      CREATE INDEX IF NOT EXISTS idx_patients_user ON patients(user_id);
+        CREATE INDEX IF NOT EXISTS idx_patients_user ON patients(user_id);
         CREATE INDEX IF NOT EXISTS idx_assess_user ON assessments(user_id);
       `);
     })();
@@ -146,6 +148,8 @@ function createApp(dbFile) {
     `);
     try { sqlite.exec('ALTER TABLE patients ADD COLUMN condition TEXT'); } catch {}
     try { sqlite.exec("ALTER TABLE patients ADD COLUMN profile_json TEXT NOT NULL DEFAULT '{}'"); } catch {}
+    try { sqlite.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'"); } catch {}
+    try { sqlite.exec('ALTER TABLE users ADD COLUMN hospital_id TEXT REFERENCES hospitals(id) ON DELETE SET NULL'); } catch {}
     db = {
       get: async (sql, ...args) => sqlite.prepare(sql).get(...args) || null,
       all: async (sql, ...args) => sqlite.prepare(sql).all(...args),
@@ -201,6 +205,21 @@ function createApp(dbFile) {
     const admin = await getAdmin(req);
     if (!admin) { send(res, 401, { error: 'Super Admin sign-in required.' }); return null; }
     return admin;
+  };
+  const getClinician = async (req) => {
+    const token = getCookie(req, 'sid');
+    if (!token) return null;
+    return db.get(
+      `SELECT u.id, u.name, u.email, u.hospital_id
+       FROM sessions s JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = ? AND s.expires_at > ? AND u.role = 'clinician' AND u.hospital_id IS NOT NULL`,
+      sha(token), Date.now()
+    );
+  };
+  const clinicianRequired = async (req, res) => {
+    const clinician = await getClinician(req);
+    if (!clinician) { send(res, 403, { error: 'An authorized clinician account is required.' }); return null; }
+    return clinician;
   };
   const cookieAttrs = () => 'Path=/; HttpOnly; SameSite=Lax' + (process.env.NODE_ENV === 'production' ? '; Secure' : '');
   const startSession = async (res, userId) => {
@@ -324,6 +343,10 @@ if (!response.ok) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       return res.end(fs.readFileSync(path.join(__dirname, 'public', 'admin.html')));
     }
+    if (req.method === 'GET' && (p === '/clinician' || p === '/clinician/')) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(fs.readFileSync(path.join(__dirname, 'public', 'clinician.html')));
+    }
     if (!p.startsWith('/api/')) return send(res, 404, { error: 'Not found' });
 
     // CSRF: reject cross-origin state-changing requests
@@ -340,7 +363,7 @@ if (!response.ok) {
       return send(res, 200, { alleles: pgx.SUPPORTED_ALLELES, alleleFunctions: pgx.ALLELE_FUNCTION, genotypes: pgx.GENOTYPES, phenotypes: pgx.PHENOTYPES, medications: pgx.MEDICATIONS, genes: ['CYP2C19', ...Object.keys(pgx.EXTRA_GENES)], extraGenes: pgx.EXTRA_GENES, aiAvailable: aiAvailable() });
     }
 
-    // --- separate Super Admin authentication and read-only oversight APIs ---
+    // --- separate Super Admin authentication and audited administration APIs ---
     if (p === '/api/admin/login' && req.method === 'POST') {
       if (limited('admin-login:' + ip, 8, 60_000)) return send(res, 429, { error: 'Too many admin login attempts. Try again later.' });
       const b = await readJson(req);
@@ -349,10 +372,9 @@ if (!response.ok) {
       const email = String(b.email || '').trim().toLowerCase();
       const password = String(b.password || '');
       if (!configuredEmail || !configuredPassword) return send(res, 503, { error: 'Admin credentials are not configured on the server.' });
-      const emailOk = email === configuredEmail;
       const a = Buffer.from(password), expected = Buffer.from(configuredPassword);
       const passwordOk = a.length === expected.length && crypto.timingSafeEqual(a, expected);
-      if (!emailOk || !passwordOk) return send(res, 401, { error: 'Invalid admin email or password.' });
+      if (email !== configuredEmail || !passwordOk) return send(res, 401, { error: 'Invalid admin email or password.' });
       await db.run('DELETE FROM admin_sessions WHERE expires_at <= ?', Date.now());
       await db.run('INSERT INTO audit_logs (user_id, action, entity_type, entity_id) VALUES (?,?,?,?)', null, 'admin_login', 'admin', email);
       return send(res, 200, { admin: { email } }, await startAdminSession(res, email));
@@ -366,15 +388,22 @@ if (!response.ok) {
       const admin = await adminRequired(req, res);
       if (!admin) return;
       if (p === '/api/admin/me' && req.method === 'GET') return send(res, 200, { admin: { email: admin.email } });
+
       if (p === '/api/admin/dashboard' && req.method === 'GET') {
-        const [users, patients, assessments, hospitals, admissions, therapies] = await Promise.all([
+        const [users, patients, assessments, hospitals, admissions, therapies, clinicians] = await Promise.all([
           db.get('SELECT COUNT(*) AS n FROM users'), db.get('SELECT COUNT(*) AS n FROM patients'),
           db.get('SELECT COUNT(*) AS n FROM assessments'), db.get('SELECT COUNT(*) AS n FROM hospitals'),
-          db.get('SELECT COUNT(*) AS n FROM admissions'), db.get('SELECT COUNT(*) AS n FROM therapies')
+          db.get('SELECT COUNT(*) AS n FROM admissions'), db.get('SELECT COUNT(*) AS n FROM therapies'),
+          db.get("SELECT COUNT(*) AS n FROM users WHERE role = 'clinician'")
         ]);
-        await db.run('INSERT INTO audit_logs (user_id, action, entity_type, entity_id) VALUES (?,?,?,?)', null, 'admin_view_dashboard', 'admin', admin.email);
-        return send(res, 200, { counts: { users:Number(users.n), patients:Number(patients.n), assessments:Number(assessments.n), hospitals:Number(hospitals.n), admissions:Number(admissions.n), therapies:Number(therapies.n) } });
+        await audit(admin.email, 'admin_view_dashboard', 'admin', admin.email);
+        return send(res, 200, { counts: {
+          users:Number(users.n), patients:Number(patients.n), assessments:Number(assessments.n),
+          hospitals:Number(hospitals.n), admissions:Number(admissions.n), therapies:Number(therapies.n),
+          clinicians:Number(clinicians.n)
+        }});
       }
+
       if (p === '/api/admin/patients' && req.method === 'GET') {
         const rows = await db.all(`SELECT p.id, p.reference, p.age, p.sex, p.condition, p.profile_json, p.consent_given, p.created_at,
           u.name AS owner_name, u.email AS owner_email,
@@ -382,26 +411,165 @@ if (!response.ok) {
           (SELECT COUNT(*) FROM admissions ad WHERE ad.patient_id = p.id) AS admission_count,
           (SELECT COUNT(*) FROM therapies th WHERE th.patient_id = p.id) AS therapy_count
           FROM patients p JOIN users u ON u.id = p.user_id ORDER BY p.created_at DESC LIMIT 500`);
-        await db.run('INSERT INTO audit_logs (user_id, action, entity_type, entity_id) VALUES (?,?,?,?)', null, 'admin_view_patients', 'patient', 'all');
+        await audit(admin.email, 'admin_view_patient_list', 'patient', 'all');
         return send(res, 200, { patients: rows.map(r => ({ ...r, profile: (() => { try { return JSON.parse(r.profile_json || '{}'); } catch { return {}; } })() })) });
       }
-      if (p === '/api/admin/hospitals' && req.method === 'GET') return send(res, 200, { hospitals: await db.all('SELECT * FROM hospitals ORDER BY created_at DESC') });
+
+      const patientDetail = p.match(/^\/api\/admin\/patients\/([a-f0-9-]+)$/i);
+      if (patientDetail && req.method === 'GET') {
+        const id = patientDetail[1];
+        const row = await db.get(`SELECT p.*, u.name AS owner_name, u.email AS owner_email
+          FROM patients p JOIN users u ON u.id=p.user_id WHERE p.id=?`, id);
+        if (!row) return send(res, 404, { error: 'Patient not found.' });
+        const [assessments, admissions, therapies] = await Promise.all([
+          db.all('SELECT id, diplotype, drug, result_json, rule_version, ai_status, ai_explanation, ai_model, created_at FROM assessments WHERE patient_id=? ORDER BY created_at DESC', id),
+          db.all(`SELECT ad.*, h.name AS hospital_name FROM admissions ad LEFT JOIN hospitals h ON h.id=ad.hospital_id WHERE ad.patient_id=? ORDER BY ad.admitted_at DESC`, id),
+          db.all(`SELECT th.*, h.name AS hospital_name FROM therapies th LEFT JOIN hospitals h ON h.id=th.hospital_id WHERE th.patient_id=? ORDER BY th.created_at DESC`, id)
+        ]);
+        await audit(admin.email, 'admin_view_patient_detail', 'patient', id);
+        return send(res, 200, { patient: {
+          ...row, profile: (() => { try { return JSON.parse(row.profile_json || '{}'); } catch { return {}; } })(),
+          assessments: assessments.map(a => ({ ...a, result: (() => { try { return JSON.parse(a.result_json || '{}'); } catch { return {}; } })() })),
+          admissions, therapies
+        }});
+      }
+
+      if (p === '/api/admin/hospitals' && req.method === 'GET') {
+        const hospitals = await db.all('SELECT * FROM hospitals ORDER BY created_at DESC');
+        await audit(admin.email, 'admin_view_hospitals', 'hospital', 'all');
+        return send(res, 200, { hospitals });
+      }
+      if (p === '/api/admin/hospitals' && req.method === 'POST') {
+        const b = await readJson(req);
+        const name = String(b.name || '').trim();
+        const code = String(b.code || '').trim().toUpperCase();
+        const city = String(b.city || '').trim();
+        if (!name || name.length > 120) return send(res, 400, { error: 'Hospital name is required (max 120 characters).' });
+        if (code && !/^[A-Z0-9_-]{2,24}$/.test(code)) return send(res, 400, { error: 'Hospital code must be 2–24 letters, numbers, _ or -.' });
+        if (city.length > 100) return send(res, 400, { error: 'City must be 100 characters or fewer.' });
+        const id = uid();
+        try {
+          await db.run('INSERT INTO hospitals (id,name,code,city) VALUES (?,?,?,?)', id, name, code || null, city || null);
+        } catch (e) {
+          if (/unique|duplicate/i.test(e.message)) return send(res, 409, { error: 'That hospital code is already in use.' });
+          throw e;
+        }
+        await audit(admin.email, 'admin_create_hospital', 'hospital', id);
+        return send(res, 201, { hospital: await db.get('SELECT * FROM hospitals WHERE id=?', id) });
+      }
+
       if (p === '/api/admin/admissions' && req.method === 'GET') {
-        const rows = await db.all(`SELECT ad.*, p.reference, p.age, p.sex, h.name AS hospital_name FROM admissions ad JOIN patients p ON p.id=ad.patient_id LEFT JOIN hospitals h ON h.id=ad.hospital_id ORDER BY ad.admitted_at DESC LIMIT 500`);
-        await db.run('INSERT INTO audit_logs (user_id, action, entity_type, entity_id) VALUES (?,?,?,?)', null, 'admin_view_admissions', 'admission', 'all');
-        return send(res, 200, { admissions: rows });
+        const admissions = await db.all(`SELECT ad.*, p.reference, p.age, p.sex, h.name AS hospital_name
+          FROM admissions ad JOIN patients p ON p.id=ad.patient_id
+          LEFT JOIN hospitals h ON h.id=ad.hospital_id ORDER BY ad.admitted_at DESC LIMIT 500`);
+        await audit(admin.email, 'admin_view_admissions', 'admission', 'all');
+        return send(res, 200, { admissions });
       }
+      if (p === '/api/admin/admissions' && req.method === 'POST') {
+        const b = await readJson(req);
+        const reference = String(b.patientReference || '').trim();
+        const reason = String(b.admissionReason || '').trim();
+        const status = String(b.status || 'admitted').trim().toLowerCase();
+        if (!reference || !reason || reason.length > 500) return send(res, 400, { error: 'Patient reference and admission reason are required (reason max 500 characters).' });
+        if (!['admitted','discharged','transferred','cancelled'].includes(status)) return send(res, 400, { error: 'Invalid admission status.' });
+        const patient = await db.get('SELECT id FROM patients WHERE reference=?', reference);
+        if (!patient) return send(res, 404, { error: 'Patient reference not found.' });
+        const hospitalId = String(b.hospitalId || '').trim() || null;
+        if (hospitalId && !(await db.get('SELECT id FROM hospitals WHERE id=?', hospitalId))) return send(res, 404, { error: 'Hospital not found.' });
+        const id = uid();
+        const admittedAt = b.admittedAt ? new Date(b.admittedAt) : null;
+        if (b.admittedAt && Number.isNaN(admittedAt.getTime())) return send(res, 400, { error: 'Invalid admission date.' });
+        if (admittedAt) {
+          await db.run('INSERT INTO admissions (id,patient_id,hospital_id,admission_reason,admitted_at,status) VALUES (?,?,?,?,?,?)', id, patient.id, hospitalId, reason, admittedAt.toISOString(), status);
+        } else {
+          await db.run('INSERT INTO admissions (id,patient_id,hospital_id,admission_reason,status) VALUES (?,?,?,?,?)', id, patient.id, hospitalId, reason, status);
+        }
+        await audit(admin.email, 'admin_create_admission', 'admission', id);
+        return send(res, 201, { admission: await db.get('SELECT * FROM admissions WHERE id=?', id) });
+      }
+
       if (p === '/api/admin/therapies' && req.method === 'GET') {
-        const rows = await db.all(`SELECT th.*, p.reference, h.name AS hospital_name FROM therapies th JOIN patients p ON p.id=th.patient_id LEFT JOIN hospitals h ON h.id=th.hospital_id ORDER BY th.created_at DESC LIMIT 500`);
-        await db.run('INSERT INTO audit_logs (user_id, action, entity_type, entity_id) VALUES (?,?,?,?)', null, 'admin_view_therapies', 'therapy', 'all');
-        return send(res, 200, { therapies: rows });
+        const therapies = await db.all(`SELECT th.*, p.reference, h.name AS hospital_name
+          FROM therapies th JOIN patients p ON p.id=th.patient_id
+          LEFT JOIN hospitals h ON h.id=th.hospital_id ORDER BY th.created_at DESC LIMIT 500`);
+        await audit(admin.email, 'admin_view_therapies', 'therapy', 'all');
+        return send(res, 200, { therapies });
       }
+
+      if (p === '/api/admin/clinicians' && req.method === 'GET') {
+        const clinicians = await db.all(`SELECT u.id, u.name, u.email, u.hospital_id, h.name AS hospital_name
+          FROM users u LEFT JOIN hospitals h ON h.id=u.hospital_id WHERE u.role='clinician' ORDER BY u.name`);
+        await audit(admin.email, 'admin_view_clinicians', 'clinician', 'all');
+        return send(res, 200, { clinicians });
+      }
+      if (p === '/api/admin/clinicians' && req.method === 'POST') {
+        const b = await readJson(req);
+        const email = String(b.email || '').trim().toLowerCase();
+        const hospitalId = String(b.hospitalId || '').trim();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return send(res, 400, { error: 'Enter a valid registered user email.' });
+        if (!hospitalId || !(await db.get('SELECT id FROM hospitals WHERE id=?', hospitalId))) return send(res, 404, { error: 'Select an existing hospital.' });
+        const user = await db.get('SELECT id, name, email FROM users WHERE email=?', email);
+        if (!user) return send(res, 404, { error: 'No registered account exists for that email.' });
+        await db.run("UPDATE users SET role='clinician', hospital_id=? WHERE id=?", hospitalId, user.id);
+        await audit(admin.email, 'admin_assign_clinician', 'user', user.id);
+        return send(res, 200, { clinician: { ...user, hospital_id: hospitalId } });
+      }
+
       if (p === '/api/admin/audit-logs' && req.method === 'GET') {
         const logs = await db.all('SELECT id, user_id, action, entity_type, entity_id, ts FROM audit_logs ORDER BY ts DESC LIMIT 300');
-        await db.run('INSERT INTO audit_logs (user_id, action, entity_type, entity_id) VALUES (?,?,?,?)', null, 'admin_view_audit_logs', 'audit_log', 'all');
+        await audit(admin.email, 'admin_view_audit_logs', 'audit_log', 'all');
         return send(res, 200, { logs });
       }
       return send(res, 404, { error: 'Admin endpoint not found.' });
+    }
+
+    // --- authorized clinician therapy APIs (regular user session + server-side role check) ---
+    if (p.startsWith('/api/clinician/')) {
+      const clinician = await clinicianRequired(req, res);
+      if (!clinician) return;
+      if (p === '/api/clinician/me' && req.method === 'GET') {
+        return send(res, 200, { clinician: { id: clinician.id, name: clinician.name, email: clinician.email, hospitalId: clinician.hospital_id } });
+      }
+      if (p === '/api/clinician/patients' && req.method === 'GET') {
+        const patients = await db.all(`SELECT DISTINCT p.id, p.reference, p.age, p.sex, p.condition
+          FROM patients p JOIN admissions ad ON ad.patient_id=p.id
+          WHERE ad.hospital_id=? ORDER BY p.reference LIMIT 500`, clinician.hospital_id);
+        return send(res, 200, { patients });
+      }
+      if (p === '/api/clinician/therapies' && req.method === 'GET') {
+        const therapies = await db.all(`SELECT th.*, p.reference FROM therapies th JOIN patients p ON p.id=th.patient_id
+          WHERE th.hospital_id=? ORDER BY th.created_at DESC LIMIT 500`, clinician.hospital_id);
+        return send(res, 200, { therapies });
+      }
+      if (p === '/api/clinician/therapies' && req.method === 'POST') {
+        const b = await readJson(req);
+        const patientId = String(b.patientId || '').trim();
+        const therapyName = String(b.therapyName || '').trim();
+        const notes = String(b.notes || '').trim();
+        if (!patientId || !therapyName || therapyName.length > 160 || notes.length > 2000) return send(res, 400, { error: 'Patient and therapy name are required. Therapy max 160 characters; notes max 2000.' });
+        const patient = await db.get(`SELECT p.id FROM patients p JOIN admissions ad ON ad.patient_id=p.id
+          WHERE p.id=? AND ad.hospital_id=?`, patientId, clinician.hospital_id);
+        if (!patient) return send(res, 404, { error: 'Patient is not admitted to your assigned hospital.' });
+        const id = uid();
+        await db.run('INSERT INTO therapies (id,patient_id,hospital_id,therapy_name,notes,created_by) VALUES (?,?,?,?,?,?)',
+          id, patientId, clinician.hospital_id, therapyName, notes || null, clinician.id);
+        await audit(clinician.id, 'clinician_create_therapy', 'therapy', id);
+        return send(res, 201, { therapy: await db.get('SELECT * FROM therapies WHERE id=?', id) });
+      }
+      const therapyMatch = p.match(/^\/api\/clinician\/therapies\/([a-f0-9-]+)$/i);
+      if (therapyMatch && req.method === 'PUT') {
+        const b = await readJson(req);
+        const therapyName = String(b.therapyName || '').trim();
+        const notes = String(b.notes || '').trim();
+        if (!therapyName || therapyName.length > 160 || notes.length > 2000) return send(res, 400, { error: 'Therapy name is required (max 160 characters); notes max 2000.' });
+        const existing = await db.get('SELECT id FROM therapies WHERE id=? AND hospital_id=?', therapyMatch[1], clinician.hospital_id);
+        if (!existing) return send(res, 404, { error: 'Therapy record not found in your hospital.' });
+        await db.run('UPDATE therapies SET therapy_name=?, notes=? WHERE id=? AND hospital_id=?',
+          therapyName, notes || null, therapyMatch[1], clinician.hospital_id);
+        await audit(clinician.id, 'clinician_update_therapy', 'therapy', therapyMatch[1]);
+        return send(res, 200, { therapy: await db.get('SELECT * FROM therapies WHERE id=?', therapyMatch[1]) });
+      }
+      return send(res, 404, { error: 'Clinician endpoint not found.' });
     }
 
     // --- auth ---
