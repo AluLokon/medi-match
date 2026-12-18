@@ -148,15 +148,49 @@ test('CYP2C9 phenotype module handles only supported alleles', () => {
   assert.strictEqual(extraGenePhenotype('CYP2C9','*1/*1').phenotype, 'Normal Metabolizer');
   assert.strictEqual(extraGenePhenotype('CYP2C9','*1/*2').phenotype, 'Intermediate Metabolizer');
   assert.strictEqual(extraGenePhenotype('CYP2C9','*2/*3').phenotype, 'Poor Metabolizer');
-  assert.strictEqual(extraGenePhenotype('CYP2C9','*1/*8'), null);
+  assert.strictEqual(extraGenePhenotype('CYP2C9','*1/*8').phenotype, 'Intermediate Metabolizer');
+  assert.strictEqual(extraGenePhenotype('CYP2C9','*1/*5').phenotype, 'Intermediate Metabolizer');
 });
 
 test('new genes provide phenotype interpretation only, never invented drug advice', () => {
-  for (const [gene,diplotype] of [['CYP2D6','*1/*4'],['CYP2C9','*1/*3']]) {
+  for (const [gene,diplotype] of [['CYP2D6','*1/*4'],['CYP2C9','*1/*3'],['TPMT','*1/*3A'],['NUDT15','*1/*3'],['DPYD','*1/*2A'],['VKORC1','G/A']]) {
     const r = assess(diplotype,'Warfarin',gene);
     assert.strictEqual(r.status,'ok');
     assert.strictEqual(r.gene,gene);
     assert.strictEqual(r.category,'informational');
     assert.match(r.recommendation,/No drug-specific recommendation/);
   }
+});
+
+
+test('expanded CYP2C19 allele interpretation preserves uncertain results', () => {
+  assert.strictEqual(phenotypeForDiplotype('*1/*9'), 'Likely Intermediate Metabolizer');
+  assert.strictEqual(phenotypeForDiplotype('*2/*9'), 'Likely Poor Metabolizer');
+  assert.strictEqual(phenotypeForDiplotype('*1/*12'), 'Indeterminate');
+});
+
+test('TPMT and NUDT15 use 2025 categorical phenotype mapping', () => {
+  const { extraGenePhenotype } = require('./pgx');
+  assert.strictEqual(extraGenePhenotype('TPMT','*1/*8').phenotype, 'Normal Metabolizer');
+  assert.strictEqual(extraGenePhenotype('TPMT','*1/*3A').phenotype, 'Intermediate Metabolizer');
+  assert.strictEqual(extraGenePhenotype('TPMT','*3A/*3A').phenotype, 'Poor Metabolizer');
+  assert.strictEqual(extraGenePhenotype('TPMT','*3A/*8').phenotype, 'Possible Intermediate Metabolizer');
+  assert.strictEqual(extraGenePhenotype('NUDT15','*1/*5').phenotype, 'Normal Metabolizer');
+  assert.strictEqual(extraGenePhenotype('NUDT15','*1/*3').phenotype, 'Intermediate Metabolizer');
+  assert.strictEqual(extraGenePhenotype('NUDT15','*3/*5').phenotype, 'Poor Metabolizer');
+  assert.strictEqual(extraGenePhenotype('NUDT15','*1/*12').status, 'indeterminate');
+});
+
+test('DPYD activity and VKORC1 sensitivity are informational only', () => {
+  const { extraGenePhenotype } = require('./pgx');
+  assert.strictEqual(extraGenePhenotype('DPYD','*1/HapB3').phenotype, 'Intermediate Activity');
+  assert.strictEqual(extraGenePhenotype('DPYD','*2A/*2A').phenotype, 'Poor Activity');
+  assert.strictEqual(extraGenePhenotype('VKORC1','G/G').phenotype, 'Reference sensitivity');
+  assert.strictEqual(extraGenePhenotype('VKORC1','G/A').phenotype, 'Increased sensitivity');
+  assert.strictEqual(extraGenePhenotype('VKORC1','A/A').phenotype, 'Higher sensitivity');
+});
+
+test('CYP2C19 uncertain and likely-poor phenotypes never crash or receive a drug rule', () => {
+  assert.strictEqual(assess('*1/*12','Clopidogrel').status, 'indeterminate');
+  assert.strictEqual(assess('*2/*9','Clopidogrel').status, 'indeterminate');
 });

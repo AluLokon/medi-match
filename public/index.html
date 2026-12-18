@@ -349,75 +349,152 @@ function scaleHtml(active) {
 function geneticsStep() {
   const c = state.config;
   const alleleOptions = {
-    CYP2C19: ['*1','*2','*3','*17'],
-    CYP2D6: Object.keys(c.extraGenes.CYP2D6.alleleActivity),
-    CYP2C9: Object.keys(c.extraGenes.CYP2C9.alleleActivity)
+    CYP2C19: Object.keys(c.alleleFunctions || {}),
+    ...Object.fromEntries(Object.entries(c.extraGenes || {}).map(([gene, def]) => [gene,
+      def.alleles || Object.keys(def.alleleActivity || def.alleleFunction || {})
+    ]))
+  };
+  const geneLabels = {
+    CYP2C19:'CYP2C19 · Clopidogrel / selected medicines', CYP2D6:'CYP2D6 · Codeine phenotype',
+    CYP2C9:'CYP2C9 · Warfarin context', TPMT:'TPMT · Azathioprine / thiopurines',
+    NUDT15:'NUDT15 · Azathioprine / thiopurines', DPYD:'DPYD · Fluorouracil (5-FU)',
+    VKORC1:'VKORC1 · Warfarin sensitivity marker'
   };
   if (!state.geno) state.geno = state.gene === 'CYP2C19' ? '*1/*1' : '';
+  const geneOptions = Object.keys(geneLabels).filter(g => alleleOptions[g]?.length);
   appShell(2, `<div class="kicker">STEP 02 · GENETIC PROFILE</div><h1 class="title">Define the pharmacogenomic profile</h1>
   <p class="sub">Patient <b class="mono" style="color:var(--ink)">${esc(state.patient.reference)}</b> · educational genotype-to-phenotype assessment</p>
   <div class="grid2"><div>
-    <div class="card"><div class="ch"><div class="ci">🧬</div><div><h3>Gene selection</h3><p>Select a supported pharmacogene</p></div></div>
-      <label class="f" for="gene-select">Gene</label><select id="gene-select">
-        <option value="CYP2C19" ${state.gene==='CYP2C19'?'selected':''}>CYP2C19 · existing drug-guideline module</option>
-        <option value="CYP2D6" ${state.gene==='CYP2D6'?'selected':''}>CYP2D6 · genotype/phenotype module</option>
-        <option value="CYP2C9" ${state.gene==='CYP2C9'?'selected':''}>CYP2C9 · genotype/phenotype module</option>
+    <div class="card"><div class="ch"><div class="ci">🧬</div><div><h3>Gene selection</h3><p>Select a supported pharmacogene / gene–drug context</p></div></div>
+      <label class="f" for="gene-select">Gene / module</label><select id="gene-select">
+        ${geneOptions.map(g => `<option value="${g}" ${state.gene===g?'selected':''}>${esc(geneLabels[g])}</option>`).join('')}
       </select>
       <p id="gene-note" style="color:var(--muted);font-size:13px;margin-top:10px"></p>
     </div>
-    <div class="card"><div class="ch"><div class="ci">🔬</div><div><h3>Diplotype</h3><p>Enter the star-allele diplotype exactly as reported by a validated test.</p></div></div>
-      <input id="diplotype" type="text" value="${esc(state.geno)}" placeholder="Example: *1/*4" autocomplete="off" spellcheck="false">
-      <div style="color:var(--muted);font-size:13px;margin-top:8px">Supported alleles: <span id="allele-list"></span></div>
+    <div class="card"><div class="ch"><div class="ci">🔬</div><div><h3>Genotype / diplotype builder</h3><p>Select both reported alleles, or enter the exact laboratory result manually.</p></div></div>
+      <div class="grid2" style="grid-template-columns:1fr 1fr;gap:10px">
+        <div><label class="f" for="allele-a">Allele / variant 1</label><select id="allele-a"></select></div>
+        <div><label class="f" for="allele-b">Allele / variant 2</label><select id="allele-b"></select></div>
+      </div>
+      <button class="btn light" id="build-diplotype" type="button" style="margin-top:12px">Build genotype / diplotype</button>
+      <label class="f" for="diplotype" style="margin-top:14px">Genotype / diplotype as reported</label>
+      <input id="diplotype" type="text" value="${esc(state.geno)}" placeholder="Example: *1/*2" autocomplete="off" spellcheck="false">
+      <div style="color:var(--muted);font-size:13px;margin-top:8px">Supported alleles / variants: <span id="allele-list"></span></div>
       <div id="gdesc" style="color:var(--muted);min-height:24px;margin-top:10px"></div>
     </div>
-    <div class="card"><div class="ch"><div class="ci">📈</div><div><h3>Metabolizer status</h3><p>Calculated from the selected gene's supported allele-function mapping.</p></div></div>
+    <div class="card"><div class="ch"><div class="ci">📈</div><div><h3>Predicted phenotype / activity</h3><p>Preview based on the selected gene's configured reference mapping.</p></div></div>
       <div class="phen" id="phen"></div><div id="score-note" style="color:var(--muted);font-size:13px;margin-top:8px"></div>
     </div>
+    <div class="card" style="background:#f8fbff"><b>Gene–drug context</b><p id="drug-context" style="color:var(--muted);margin:8px 0 0"></p><p style="color:var(--muted);font-size:12px;margin:8px 0 0">Warfarin requires both CYP2C9 and VKORC1 plus clinical variables. This prototype does not calculate a warfarin dose.</p></div>
     <div class="err" id="err"></div>
     <div class="actions"><button class="btn back" id="back">← Back</button><button class="btn primary" id="run">⌁ Analyse profile</button></div>
   </div>
-  <div class="side"><div class="dark"><div class="t">PREDICTED PHENOTYPE</div><div id="scalebox"></div><div id="pnote" style="margin-top:18px;color:#d4e3f7;font-size:16px">Enter a supported diplotype.</div></div>
+  <div class="side"><div class="dark"><div class="t">PREDICTED PHENOTYPE / ACTIVITY</div><div id="scalebox"></div><div id="pnote" style="margin-top:18px;color:#d4e3f7;font-size:16px">Enter a supported genotype.</div></div>
     <div class="card"><div class="lab">Profile summary</div><div class="sumrow"><span>Gene</span><b class="mono" id="s-gene">${esc(state.gene)}</b></div><div class="sumrow"><span>Genotype</span><b class="mono" id="s-g">–</b></div><div class="sumrow"><span>Status</span><b id="s-s">–</b></div></div>
     ${warnNote()}</div></div>`);
   const geneSelect = $('#gene-select'), input = $('#diplotype');
+  const context = {
+    CYP2C19:'Clopidogrel: ACS / post-PCI context. Existing CYP2C19 drug rules remain as currently configured.',
+    CYP2D6:'Codeine: acute-pain pharmacogenomic context. Phenotype display only; no opioid recommendation is generated.',
+    CYP2C9:'Warfarin: CYP2C9 contribution only. A separate VKORC1 result and clinical factors are also required.',
+    TPMT:'Azathioprine / thiopurines: IBD and selected autoimmune conditions. TPMT phenotype only.',
+    NUDT15:'Azathioprine / thiopurines: IBD and selected autoimmune conditions. NUDT15 phenotype only.',
+    DPYD:'Fluorouracil (5-FU): oncology context. Predicted DPD activity only.',
+    VKORC1:'Warfarin: -1639G>A sensitivity marker. Must be interpreted together with CYP2C9 and clinical variables.'
+  };
+  const note = {
+    CYP2C19:'Selected CPIC-supported CYP2C19 alleles. Uncertain-function alleles return indeterminate; unsupported variants are not assumed normal.',
+    CYP2D6:'Selected CYP2D6 alleles and numeric copy notation are supported. Hybrid alleles, complex rearrangements and unknown copy number are not fully modeled.',
+    CYP2C9:'Selected CYP2C9 alleles include *1, *2, *3, *5, *6, *8 and *11. No warfarin or NSAID dose is calculated.',
+    TPMT:'TPMT function categories follow the CPIC 2025 thiopurine update. Possible-intermediate and indeterminate categories are preserved.',
+    NUDT15:'NUDT15 function categories follow the CPIC 2025 thiopurine update. The retired *2 label is not used as a separate allele.',
+    DPYD:'Selected established DPYD variants only. Full haplotype phasing and rare variants are not modeled.',
+    VKORC1:'Enter the -1639G>A genotype as G/G, G/A or A/A. This is a sensitivity marker, not a dose calculator.'
+  };
+  const fillBuilder = () => {
+    const options = alleleOptions[state.gene] || [];
+    const a = $('#allele-a'), b = $('#allele-b');
+    const html = options.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+    a.innerHTML = html; b.innerHTML = html;
+    if (options.length) { a.value = options[0]; b.value = options[0]; }
+    $('#allele-list').textContent = options.join(', ');
+    $('#gene-note').textContent = note[state.gene] || '';
+    $('#drug-context').textContent = context[state.gene] || '';
+  };
+  const preview = (gene, d) => {
+    if (gene === 'CYP2C19') {
+      const parts = d.split('/');
+      if (parts.length !== 2 || parts.some(x => !Object.prototype.hasOwnProperty.call(c.alleleFunctions, x))) return {};
+      const f = parts.map(x => c.alleleFunctions[x]);
+      if (f.includes('uncertain')) return { phenotype:'Indeterminate' };
+      const n = x => f.filter(v => v === x).length;
+      if (n('increased')===2) return {phenotype:'Ultrarapid Metabolizer'};
+      if (n('increased')===1 && n('normal')===1) return {phenotype:'Rapid Metabolizer'};
+      if (n('normal')===2) return {phenotype:'Normal Metabolizer'};
+      if (n('none')===2) return {phenotype:'Poor Metabolizer'};
+      if (n('none')===1 && n('normal')===1) return {phenotype:'Intermediate Metabolizer'};
+      if (n('none')===1 && n('increased')===1) return {phenotype:'Likely Intermediate Metabolizer'};
+      if (n('decreased')===2 || (n('decreased')===1 && (n('normal')===1 || n('increased')===1))) return {phenotype:'Likely Intermediate Metabolizer'};
+      if (n('decreased')===1 && n('none')===1) return {phenotype:'Likely Poor Metabolizer'};
+      return {};
+    }
+    if (gene === 'VKORC1') {
+      const map = {'G/G':'Reference sensitivity','G/A':'Increased sensitivity','A/G':'Increased sensitivity','A/A':'Higher sensitivity'};
+      return map[d.toUpperCase()] ? {phenotype:map[d.toUpperCase()]} : {};
+    }
+    const def = c.extraGenes[gene], parts = d.split('/');
+    if (!def || parts.length !== 2) return {};
+    if (def.alleleFunction) {
+      const f = parts.map(x => def.alleleFunction[x]);
+      if (f.some(x => !x)) return {};
+      const n = x => f.filter(v => v === x).length;
+      if (f.includes('uncertain')) {
+        if ((gene==='TPMT' && n('none')===1) || (gene==='NUDT15' && n('none')===1)) return {phenotype:'Possible Intermediate Metabolizer'};
+        return {phenotype:'Indeterminate'};
+      }
+      if (gene==='TPMT') {
+        if (n('none')===2) return {phenotype:'Poor Metabolizer'};
+        if (n('normal')===2 || (n('normal')===1 && n('decreased')===1)) return {phenotype:'Normal Metabolizer'};
+        if (n('normal')===1 && n('none')===1 || n('decreased')===2) return {phenotype:'Intermediate Metabolizer'};
+        if (n('none')===1 && n('decreased')===1) return {phenotype:'Possible Intermediate Metabolizer'};
+      }
+      if (gene==='NUDT15') {
+        if (n('none')===2 || n('none')===1 && n('decreased')===1) return {phenotype:'Poor Metabolizer'};
+        if (n('normal')===2 || n('normal')===1 && n('decreased')===1) return {phenotype:'Normal Metabolizer'};
+        if (n('normal')===1 && n('none')===1 || n('decreased')===2) return {phenotype:'Intermediate Metabolizer'};
+      }
+      return {};
+    }
+    const values = parts.map(x => {
+      const m = x.match(/^([^/]+?)(?:x(\d+))?$/);
+      return m && Object.prototype.hasOwnProperty.call(def.alleleActivity,m[1]) ? def.alleleActivity[m[1]]*Number(m[2]||1) : null;
+    });
+    if (values.some(x => x===null)) return {};
+    const score = values.reduce((a,b)=>a+b,0);
+    let phenotype = null;
+    if (gene==='CYP2D6') phenotype = score===0?'Poor Metabolizer':score<1.25?'Intermediate Metabolizer':score<=2.25?'Normal Metabolizer':'Ultrarapid Metabolizer';
+    if (gene==='CYP2C9') phenotype = score<=0.5?'Poor Metabolizer':score<=1.5?'Intermediate Metabolizer':score===2?'Normal Metabolizer':null;
+    if (gene==='DPYD') phenotype = score===2?'Normal Activity':score===1||score===1.5?'Intermediate Activity':score===0||score===0.5?'Poor Activity':null;
+    return phenotype ? {phenotype, score} : {};
+  };
   const paint = () => {
     const gene = state.gene, d = input.value.trim().replace(/\s/g,'');
-    const note = gene === 'CYP2D6'
-      ? 'CYP2D6 copy-number changes, hybrid alleles and complex structural variants are not fully interpreted. Unknown or ambiguous copy number must be assessed by a qualified laboratory.'
-      : gene === 'CYP2C9'
-        ? 'This limited module supports only *1, *2 and *3 for phenotype interpretation. It does not provide warfarin or NSAID dosing advice.'
-        : 'CYP2C19 retains the existing guideline-backed drug assessment module.';
-    $('#gene-note').textContent = note;
-    $('#allele-list').textContent = alleleOptions[gene].join(', ');
     $('#s-gene').textContent = gene; $('#s-g').textContent = d || '–';
-    let phenotype = null, score = null;
-    if (gene === 'CYP2C19') {
-      const found = c.genotypes.find(x => x.diplotype === d); phenotype = found?.phenotype || null;
-    } else {
-      const res = window.__unused;
-      // Preview uses the same published allele-function values supplied by the backend config.
-      const def = c.extraGenes[gene].alleleActivity;
-      const parts = d.split('/');
-      if (parts.length === 2 && parts.every(x => /^\*\d+(?:x\d+)?$/.test(x))) {
-        const values = parts.map(x => { const m=x.match(/^(\*\d+)(?:x(\d+))?$/); return m && Object.prototype.hasOwnProperty.call(def,m[1]) ? def[m[1]] * Number(m[2]||1) : null; });
-        if (values.every(v => v !== null)) {
-          score = values.reduce((a,b)=>a+b,0);
-          if (gene === 'CYP2D6') phenotype = score===0?'Poor Metabolizer':score<1.25?'Intermediate Metabolizer':score<=2.25?'Normal Metabolizer':'Ultrarapid Metabolizer';
-          else phenotype = score<=0.5?'Poor Metabolizer':score<=1.5?'Intermediate Metabolizer':score===2?'Normal Metabolizer':null;
-        }
-      }
-    }
-    $('#gdesc').textContent = phenotype ? `${d} predicts ${phenotype}.` : 'Diplotype not recognized by the currently supported allele set.';
-    $('#phen').innerHTML = phenotype ? `<div class="ph act"><div class="s">${phenotype==='Poor Metabolizer'?'PM':phenotype==='Intermediate Metabolizer'?'IM':phenotype==='Normal Metabolizer'?'NM':'UM'}</div><b>${esc(phenotype)}</b><small>Predicted phenotype · educational interpretation</small></div>` : '';
+    const result = preview(gene,d), phenotype = result.phenotype, score = result.score;
+    $('#gdesc').textContent = phenotype ? `${d} → ${phenotype}.` : 'Genotype not recognized by the currently supported reference set.';
+    $('#phen').innerHTML = phenotype ? `<div class="ph act"><div class="s">${phenotype.includes('Poor')?'PM':phenotype.includes('Intermediate')?'IM':phenotype.includes('Normal')?'NM':phenotype.includes('Ultra')?'UM':'INFO'}</div><b>${esc(phenotype)}</b><small>Predicted result · educational interpretation</small></div>` : '';
     $('#scalebox').innerHTML = phenotype ? `<div style="font-size:24px;font-weight:700">${esc(phenotype)}</div>` : '';
-    $('#pnote').textContent = phenotype ? `${d} → ${phenotype}` : 'Enter a supported diplotype to see the predicted phenotype.';
-    $('#score-note').textContent = score === null ? '' : `Activity score: ${score}`;
+    $('#pnote').textContent = phenotype ? `${d} → ${phenotype}` : 'Enter a supported genotype to see the predicted result.';
+    $('#score-note').textContent = score === undefined ? '' : `Activity score: ${score}`;
     $('#s-s').textContent = phenotype || '–';
   };
-  geneSelect.onchange = () => { state.gene = geneSelect.value; state.geno = state.gene==='CYP2C19'?'*1/*1':''; input.value=state.geno; paint(); };
+  const resetBuilder = () => { fillBuilder(); };
+  geneSelect.onchange = () => { state.gene = geneSelect.value; state.geno = state.gene==='CYP2C19'?'*1/*1':''; input.value=state.geno; resetBuilder(); paint(); };
+  $('#build-diplotype').onclick = () => { state.geno = `${$('#allele-a').value}/${$('#allele-b').value}`; input.value=state.geno; paint(); };
   input.addEventListener('input', () => { state.geno=input.value; paint(); });
-  paint(); $('#back').onclick = patientStep;
-  $('#run').onclick = () => state.geno ? runAnalysis() : ($('#err').textContent='Enter a diplotype first.');
+  fillBuilder(); paint(); $('#back').onclick = patientStep;
+  $('#run').onclick = () => state.geno ? runAnalysis() : ($('#err').textContent='Enter a genotype / diplotype first.');
+
 }
 
 // ---------- step 3: analysis (real calls) ----------

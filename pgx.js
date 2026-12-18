@@ -4,7 +4,7 @@
 // Educational prototype. Not for clinical use. A pharmacist should compare the rules with the
 // guideline tables before any real-world use.
 
-const ALLELE_FUNCTION = { '*1': 'normal', '*2': 'none', '*3': 'none', '*17': 'increased' };
+const ALLELE_FUNCTION = { '*1': 'normal', '*2': 'none', '*3': 'none', '*17': 'increased', '*9': 'decreased', '*12': 'uncertain', '*14': 'uncertain' };
 const SUPPORTED_ALLELES = Object.keys(ALLELE_FUNCTION);
 
 function parseDiplotype(input) {
@@ -15,11 +15,12 @@ function parseDiplotype(input) {
   return parts;
 }
 
-// Genotype to phenotype: CPIC CYP2C19 translation (2022 update, also used by the guidelines below).
+// CYP2C19 genotype-to-phenotype translation. Uncertain alleles remain indeterminate.
 function phenotypeForDiplotype(input) {
   const alleles = parseDiplotype(input);
   if (!alleles) return null;
   const f = alleles.map((a) => ALLELE_FUNCTION[a]);
+  if (f.includes('uncertain')) return 'Indeterminate';
   const n = (x) => f.filter((v) => v === x).length;
   if (n('increased') === 2) return 'Ultrarapid Metabolizer';
   if (n('increased') === 1 && n('normal') === 1) return 'Rapid Metabolizer';
@@ -27,6 +28,8 @@ function phenotypeForDiplotype(input) {
   if (n('none') === 2) return 'Poor Metabolizer';
   if (n('none') === 1 && n('normal') === 1) return 'Intermediate Metabolizer';
   if (n('none') === 1 && n('increased') === 1) return 'Likely Intermediate Metabolizer';
+  if (n('decreased') === 2 || (n('decreased') === 1 && (n('normal') === 1 || n('increased') === 1))) return 'Likely Intermediate Metabolizer';
+  if (n('decreased') === 1 && n('none') === 1) return 'Likely Poor Metabolizer';
   return null;
 }
 
@@ -140,34 +143,90 @@ const MEDICATIONS = ['clopidogrel','omeprazole','pantoprazole','escitalopram','c
 const SUPPORTED_DRUGS = Object.values(DRUGS).map((d) => d.name);
 
 
-// Additional educational genotype-to-phenotype modules.
-// These modules intentionally do NOT issue drug-specific prescribing recommendations.
-// Allele-function mappings and phenotype translations are based on CPIC tables cited below.
+// Expanded educational genotype modules. These are phenotype/activity interpretations only;
+// they do NOT provide drug selection, dosing, or treatment recommendations.
 const EXTRA_GENES = {
   CYP2D6: {
-    alleleActivity: { '*1':1, '*2':1, '*3':0, '*4':0, '*5':0, '*6':0, '*9':0.5, '*10':0.25, '*17':0.5, '*29':0.5, '*41':0.5 },
-    evidence: { source:'CPIC', guideline:'CPIC serotonin reuptake inhibitor antidepressants guideline', version:'2023', url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC10564324', citation:'Bousman CA et al. Clin Pharmacol Ther. 2023;114(1):51-68.' },
-    note:'CYP2D6 activity score translation: poor metabolizer = 0; intermediate = >0 and <1.25; normal = 1.25–2.25; ultrarapid = >2.25. Copy-number and structural-variant results require validated laboratory characterization.'
+    alleleActivity: { '*1':1, '*2':1, '*35':1, '*3':0, '*4':0, '*5':0, '*6':0, '*40':0, '*9':0.5, '*10':0.25, '*17':0.5, '*29':0.5, '*41':0.5 },
+    evidence: { source:'CPIC', guideline:'CPIC CYP2D6 phenotype translation (2023)', version:'2023', url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC10564324', citation:'Bousman CA et al. Clin Pharmacol Ther. 2023;114(1):51-68.' },
+    note:'Function: CYP2D6 converts codeine into morphine. Activity score: poor = 0; intermediate = >0 and <1.25; normal = 1.25–2.25; ultrarapid = >2.25. Copy number, hybrid alleles, phasing and structural variants require validated laboratory characterization.'
   },
   CYP2C9: {
-    alleleActivity: { '*1':1, '*2':0.5, '*3':0 },
+    alleleActivity: { '*1':1, '*2':0.5, '*3':0, '*5':0.5, '*6':0, '*8':0.5, '*11':0.5 },
     evidence: { source:'CPIC', guideline:'CPIC CYP2C9 and NSAID guideline', version:'2020', url:'https://doi.org/10.1002/cpt.1830', citation:'Theken KN et al. Clin Pharmacol Ther. 2020.' },
-    note:'CYP2C9 activity score translation in the cited guideline: poor metabolizer = 0 or 0.5; intermediate = 1 or 1.5; normal = 2.'
+    note:'Function: CYP2C9 metabolizes warfarin and other medicines. Selected decreased/no-function alleles are included; phenotype translation is guideline- and substrate-specific. No warfarin or NSAID dose is calculated.'
+  },
+  TPMT: {
+    alleleFunction: { '*1':'normal', '*2':'none', '*3A':'none', '*3B':'none', '*3C':'none', '*4':'none', '*8':'decreased', '*9':'uncertain', '*12':'uncertain' },
+    evidence: { source:'CPIC', guideline:'CPIC Thiopurine Dosing Based on TPMT and NUDT15 Genotypes: 2025 Update', version:'2025', url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC12997511/', citation:'CPIC thiopurine guideline, 2025 update.' },
+    note:'Function: TPMT metabolizes thiopurine medicines. Reduced TPMT function can increase thiopurine-related toxicity risk. Phenotype categories follow the 2025 CPIC genotype table; no thiopurine dose is generated.'
+  },
+  NUDT15: {
+    alleleFunction: { '*1':'normal', '*3':'none', '*5':'decreased', '*12':'uncertain', '*15':'uncertain', '*21':'uncertain' },
+    evidence: { source:'CPIC', guideline:'CPIC Thiopurine Dosing Based on TPMT and NUDT15 Genotypes: 2025 Update', version:'2025', url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC12997511/', citation:'CPIC thiopurine guideline, 2025 update.' },
+    note:'Function: NUDT15 helps control the effects of thiopurine metabolites. Reduced function can increase toxicity risk. Phenotype categories follow the 2025 CPIC genotype table; the older *2 label is not used as a separate allele.'
+  },
+  DPYD: {
+    alleleActivity: { '*1':1, '*2A':0, '*13':0, 'HapB3':0.5, '*2846A>T':0.5 },
+    evidence: { source:'CPIC', guideline:'CPIC DPYD Genotype and Fluoropyrimidine Dosing: 2017 Update', version:'2017', url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC5760397/', citation:'Amstutz U et al. Clin Pharmacol Ther. 2018;103(2):210-216.' },
+    note:'Function: DPYD encodes the DPD enzyme, which breaks down fluoropyrimidines such as 5-FU. Selected established variant activity scores only: reference = 1, no-function variants = 0, decreased-function variants = 0.5. Real variant phasing/haplotype interpretation requires a qualified laboratory.'
+  },
+  VKORC1: {
+    alleles: ['G','A'], genotypes: ['G/G','G/A','A/A'],
+    evidence: { source:'CPIC', guideline:'CPIC Pharmacogenetics-guided Warfarin Dosing', version:'2017', url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC5546947/', citation:'Johnson JA et al. Clin Pharmacol Ther. 2017;102(3):397-404.' },
+    note:'Function: VKORC1 encodes a component of the vitamin K cycle and affects warfarin sensitivity. For the -1639G>A marker: G/G reference sensitivity, G/A increased sensitivity, A/A higher sensitivity. No warfarin dose is calculated.'
   }
 };
+
+function categoricalPhenotype(gene, parts) {
+  const def = EXTRA_GENES[gene];
+  const funcs = parts.map((a) => def.alleleFunction[a]);
+  if (funcs.some((f) => !f)) return { status:'indeterminate', message:`${gene} contains an unsupported allele; phenotype is indeterminate.` };
+  const n = (x) => funcs.filter((f) => f === x).length;
+  if (n('uncertain')) {
+    if (gene === 'TPMT' && n('none') === 1) return { phenotype:'Possible Intermediate Metabolizer' };
+    if (gene === 'TPMT' && n('none') === 1 && n('decreased') === 1) return { phenotype:'Possible Intermediate Metabolizer' };
+    if (gene === 'NUDT15' && n('uncertain') === 1 && n('none') === 1) return { phenotype:'Possible Intermediate Metabolizer' };
+    return { status:'indeterminate', message:`${gene} combination includes an uncertain-function allele and is indeterminate in this prototype.` };
+  }
+  if (gene === 'TPMT') {
+    if (n('none') === 2) return { phenotype:'Poor Metabolizer' };
+    if (n('normal') === 1 && n('decreased') === 1) return { phenotype:'Normal Metabolizer' };
+    if (n('normal') === 2) return { phenotype:'Normal Metabolizer' };
+    if (n('decreased') === 2 || (n('normal') === 1 && n('none') === 1)) return { phenotype:'Intermediate Metabolizer' };
+    if ((n('none') === 1 && n('decreased') === 1)) return { phenotype:'Possible Intermediate Metabolizer' };
+  }
+  if (gene === 'NUDT15') {
+    if (n('none') === 2 || (n('none') === 1 && n('decreased') === 1)) return { phenotype:'Poor Metabolizer' };
+    if (n('normal') === 2 || (n('normal') === 1 && n('decreased') === 1)) return { phenotype:'Normal Metabolizer' };
+    if ((n('normal') === 1 && n('none') === 1) || n('decreased') === 2) return { phenotype:'Intermediate Metabolizer' };
+  }
+  return { status:'indeterminate', message:`${gene} combination is not covered by the configured CPIC phenotype table.` };
+}
+
 function extraGenePhenotype(gene, diplotype) {
   const def = EXTRA_GENES[gene];
   if (!def || typeof diplotype !== 'string') return null;
   const raw = diplotype.replace(/\s/g, '');
+  if (gene === 'VKORC1') {
+    const g = raw.toUpperCase();
+    const map = { 'G/G':'Reference sensitivity', 'G/A':'Increased sensitivity', 'A/G':'Increased sensitivity', 'A/A':'Higher sensitivity' };
+    return map[g] ? { diplotype:g, phenotype:map[g], activityScore:null } : null;
+  }
   const parts = raw.split('/');
   if (parts.length !== 2) return null;
   if (gene === 'CYP2D6' && parts.some(x => /xN$/i.test(x))) return { status:'indeterminate', message:'Unknown CYP2D6 copy number cannot be translated to a phenotype.' };
+  if (gene === 'TPMT' || gene === 'NUDT15') {
+    if (parts.some(a => !(a in def.alleleFunction))) return null;
+    const result = categoricalPhenotype(gene, parts);
+    return result.phenotype ? { diplotype:raw, phenotype:result.phenotype } : result;
+  }
   let score = 0;
   for (const part of parts) {
-    const m = part.match(/^(\*\d+)(?:x(\d+))?$/i);
+    const m = part.match(/^([^/]+?)(?:x(\d+))?$/i);
     if (!m) return null;
     const allele = m[1], copies = m[2] ? Number(m[2]) : 1;
-    if (!(allele in def.alleleActivity) || !Number.isInteger(copies) || copies < 1 || copies > (gene === 'CYP2D6' ? 6 : 1)) return null;
+    if (!Object.prototype.hasOwnProperty.call(def.alleleActivity, allele) || !Number.isInteger(copies) || copies < 1 || copies > (gene === 'CYP2D6' ? 6 : 1)) return null;
     score += def.alleleActivity[allele] * copies;
   }
   let phenotype;
@@ -176,42 +235,53 @@ function extraGenePhenotype(gene, diplotype) {
     else if (score < 1.25) phenotype = 'Intermediate Metabolizer';
     else if (score <= 2.25) phenotype = 'Normal Metabolizer';
     else phenotype = 'Ultrarapid Metabolizer';
-  } else {
-    if (score <= 0.5) phenotype = 'Poor Metabolizer';
-    else if (score <= 1.5) phenotype = 'Intermediate Metabolizer';
+  } else if (gene === 'CYP2C9') {
+    if (score === 0 || score === 0.5) phenotype = 'Poor Metabolizer';
+    else if (score === 1 || score === 1.5) phenotype = 'Intermediate Metabolizer';
     else if (score === 2) phenotype = 'Normal Metabolizer';
     else return { status:'indeterminate', message:'This CYP2C9 activity score is outside the supported phenotype translation.' };
+  } else if (gene === 'DPYD') {
+    if (score === 2) phenotype = 'Normal Activity';
+    else if (score === 1 || score === 1.5) phenotype = 'Intermediate Activity';
+    else if (score === 0 || score === 0.5) phenotype = 'Poor Activity';
+    else return { status:'indeterminate', message:'This DPYD activity score is not covered by the configured reference table.' };
   }
   return { diplotype:raw, phenotype, activityScore:score };
 }
+
 function assessGene(gene, diplotype, drug) {
   const result = extraGenePhenotype(gene, diplotype);
-  if (!result) return { status:'unsupported_genotype', message:`${gene} diplotype is incomplete or not in this prototype's limited validated allele set.` };
+  if (!result) return { status:'unsupported_genotype', message:`${gene} genotype is incomplete or not in this prototype's supported reference set.` };
   if (result.status === 'indeterminate') return { status:'indeterminate', message:result.message };
   const evidence = EXTRA_GENES[gene].evidence;
+  const contextByGene = { CYP2D6:'Codeine · acute pain (phenotype interpretation only)', CYP2C9:'Warfarin · with VKORC1 context; no dose calculation', TPMT:'Azathioprine / thiopurines · IBD and selected autoimmune conditions', NUDT15:'Azathioprine / thiopurines · IBD and selected autoimmune conditions', DPYD:'Fluorouracil (5-FU) · oncology', VKORC1:'Warfarin · genotype sensitivity marker' };
   return {
     status:'ok', gene, diplotype:result.diplotype, phenotype:result.phenotype,
-    activityScore:result.activityScore, drug:String(drug || 'Not evaluated'),
-    recommendation:'No drug-specific recommendation is provided for this gene in this prototype. This result is a genotype-to-phenotype educational interpretation only.',
-    strength:'Not assessed', category:'informational', context:'Genotype-to-phenotype interpretation only', flow:['Drug not evaluated','No drug-specific rule loaded'],
+    activityScore:result.activityScore ?? null, drug:String(drug || contextByGene[gene] || 'Not evaluated'),
+    recommendation:'No drug-specific recommendation or dosing instruction is provided. This is an educational genotype/phenotype interpretation only.',
+    strength:'Not assessed', category:'informational', context:contextByGene[gene] || 'Genotype-to-phenotype interpretation only', flow:['Genetic result','Educational phenotype / activity'],
     implication:EXTRA_GENES[gene].note, evidence,
-    ruleVersion:`${gene.toLowerCase()}-phenotype-reference-v1`,
+    ruleVersion:`${gene.toLowerCase()}-phenotype-reference-v2`,
     limitations:[
       'Educational prototype only; not a diagnosis or prescribing recommendation.',
-      'Only the explicitly listed allele set is supported; unlisted alleles return unsupported results.',
-      'A targeted genetic test may not detect all variants or structural changes.',
-      ...(gene === 'CYP2D6' ? ['CYP2D6 hybrid alleles, complex rearrangements, phasing, and uncertain copy-number configurations are not fully modeled. Do not infer a normal result when these data are unavailable.'] : []),
-      'Drug response also depends on other genes, co-medications, organ function, ancestry, and clinical context.'
+      'Only the explicitly listed variants and diplotypes are supported; unlisted results are not inferred.',
+      'A targeted genetic test may not detect all variants, haplotypes, phasing, or structural changes.',
+      ...(gene === 'CYP2D6' ? ['CYP2D6 hybrid alleles, complex rearrangements, phasing and uncertain copy-number configurations are not fully modeled.'] : []),
+      ...(gene === 'VKORC1' || gene === 'CYP2C9' ? ['Warfarin dose algorithms require additional clinical and genetic variables; this application does not calculate a dose.'] : []),
+      'All treatment decisions require a qualified healthcare professional and the complete clinical record.'
     ]
   };
 }
 
 function assess(diplotype, drug, gene = 'CYP2C19') {
-  if (gene === 'CYP2D6' || gene === 'CYP2C9') return assessGene(gene, diplotype, drug);
+  if (Object.prototype.hasOwnProperty.call(EXTRA_GENES, gene)) return assessGene(gene, diplotype, drug);
   if (!diplotype || !drug) return { status: 'missing_data', message: 'Genotype and medication are both required.' };
   const phenotype = phenotypeForDiplotype(diplotype);
   if (!phenotype) {
     return { status: 'unsupported_genotype', message: `Diplotype "${diplotype}" is not supported. Supported alleles: ${SUPPORTED_ALLELES.join(', ')}.` };
+  }
+  if (phenotype === 'Indeterminate' || phenotype === 'Likely Poor Metabolizer') {
+    return { status:'indeterminate', message:`${phenotype} is not mapped to a drug-specific rule in this prototype. No recommendation is generated.` };
   }
   const key = String(drug).toLowerCase();
   const d = DRUGS[key];

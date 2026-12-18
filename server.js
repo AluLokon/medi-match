@@ -285,7 +285,7 @@ if (!response.ok) {
       catch { return send(res, 500, { ok: false, database: 'error' }); }
     }
     if (p === '/api/config' && req.method === 'GET') {
-      return send(res, 200, { alleles: pgx.SUPPORTED_ALLELES, alleleFunctions: pgx.ALLELE_FUNCTION, genotypes: pgx.GENOTYPES, phenotypes: pgx.PHENOTYPES, medications: pgx.MEDICATIONS, genes: ['CYP2C19','CYP2D6','CYP2C9'], extraGenes: pgx.EXTRA_GENES, aiAvailable: aiAvailable() });
+      return send(res, 200, { alleles: pgx.SUPPORTED_ALLELES, alleleFunctions: pgx.ALLELE_FUNCTION, genotypes: pgx.GENOTYPES, phenotypes: pgx.PHENOTYPES, medications: pgx.MEDICATIONS, genes: ['CYP2C19', ...Object.keys(pgx.EXTRA_GENES)], extraGenes: pgx.EXTRA_GENES, aiAvailable: aiAvailable() });
     }
 
     // --- auth ---
