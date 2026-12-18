@@ -286,8 +286,8 @@ function auth(mode='login') {
 }
 
 // ---------- step 1: patient ----------
-const CONDITIONS = ['Acute coronary syndrome, post PCI','Gastro-oesophageal reflux disease','Major depressive disorder','Generalised anxiety disorder','Invasive aspergillosis','Neuropathic pain'];
 function patientStep() {
+  const CONDITIONS = state.config.conditions;
   if (!state.form.reference) state.form.reference = newRef();
   const f = state.form, editing = !!state.patient;
   appShell(1, `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap"><div>
@@ -305,9 +305,9 @@ function patientStep() {
        ${[['heightCm','Height (cm)','number','e.g. 170'],['weightKg','Weight (kg)','number','e.g. 72'],['bloodGroup','Blood Group','text','e.g. O+'],['bloodPressure','Blood Pressure','text','e.g. 120/80'],['heartRate','Heart Rate (bpm)','number','e.g. 78'],['pulseRate','Pulse Rate','text','e.g. 78/min – Regular'],['temperatureF','Temperature (°F)','number','e.g. 98.4'],['spo2','SpO₂ (%)','number','e.g. 98'],['presentIllness','Present Illness','text','Brief present illness'],['pastHistory','Past Medical History','text','Relevant history'],['familyHistory','Family History','text','Relevant family history'],['drugAllergies','Drug Allergies','text','e.g. No known drug allergy'],['currentMedicine','Current Medicine','text','Enter current medicine']].map(([key,label,type,placeholder])=>`<div><label class="f">${label}</label><input type="${type}" ${type==='number'?'step="any"':''} data-profile="${key}" placeholder="${placeholder}" value="${esc(f.profile?.[key]||'')}"></div>`).join('')}
       </div></div>
     <div class="card"><div class="ch"><div class="ci">📋</div><div><h3>Clinical details</h3><p>Condition and therapy</p></div></div>
-      <div class="fr c2"><div><label class="f">Medical condition (optional)</label><input type="text" id="cond" list="conds" placeholder="Type or choose a condition" value="${esc(f.condition)}" maxlength="120"><datalist id="conds">${CONDITIONS.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
-      <div><label class="f">Medication to evaluate</label><select id="med">${state.config.medications.map(m=>`<option value="${esc(m.name)}" ${m.enabled?'':'disabled'} ${f.medication===m.name?'selected':''}>${esc(m.name)} · ${esc(m.detail)}${m.enabled?'':' (not available yet)'}</option>`).join('')}</select></div></div>
-      <div id="medwhy" style="color:var(--muted);font-size:14px;margin:-6px 0 14px">Greyed-out medicines have no verified single-gene CPIC rule yet: ${state.config.medications.filter(m=>!m.enabled).map(m=>esc(m.name)+' ('+esc(m.reason)+')').join(' ')}</div>
+      <div class="fr c2"><div><label class="f" for="cond">Medical condition (optional)</label><select id="cond"><option value="">Select a condition</option>${CONDITIONS.map(c=>`<option value="${esc(c)}" ${f.condition===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+      <div><label class="f" for="med">Medication to evaluate</label><select id="med">${state.config.medications.filter(m=>['Clopidogrel','Omeprazole','Pantoprazole','Codeine','Azathioprine','Fluorouracil','Warfarin'].includes(m.name)).map(m=>`<option value="${esc(m.name)}" ${f.medication===m.name?'selected':''}>${esc(m.name)} · ${esc(m.detail)}</option>`).join('')}</select></div></div>
+      <div id="medwhy" style="color:var(--muted);font-size:14px;margin:-6px 0 14px">Codeine, azathioprine, fluorouracil and warfarin provide gene-specific phenotype/activity information only in this prototype; no drug-specific recommendation or dose is generated for these medicines.</div>
       ${editing?'':`<label class="consent"><input type="checkbox" id="consent" ${f.consent?'checked':''}><span>I consent to saving this information, including genetic results, to run an educational assessment. I can delete it at any time from History.</span></label>`}
     </div>
     <div class="err" id="err"></div>
@@ -319,7 +319,13 @@ function patientStep() {
     <div class="note priv"><span>🔒</span><span>Genetic data is sensitive. It is saved only to your private account on this server and is never shared. Use synthetic data for demos.</span></div>${warnNote()}</div></div>`);
   const read = () => { Object.assign(f, { age:$('#age').value, sex:$('#sex').value, condition:$('#cond').value, medication:$('#med').value }); f.profile = f.profile || {}; document.querySelectorAll('[data-profile]').forEach(el => { f.profile[el.dataset.profile] = el.value.trim(); }); if ($('#consent')) f.consent = $('#consent').checked; };
   const pv = () => { read(); $('#pv-id').textContent = f.reference; $('#pv-age').textContent = f.age ? f.age+' yrs' : '–'; $('#pv-sex').textContent = f.sex ? f.sex[0].toUpperCase()+f.sex.slice(1) : '–'; $('#pv-cond').textContent = f.condition || '–'; $('#pv-med').textContent = f.medication || '–'; };
-  ['age','sex','cond','med'].forEach((id) => $('#'+id).addEventListener('input', pv)); document.querySelectorAll('[data-profile]').forEach(el => el.addEventListener('input', read)); pv();
+  ['age','sex','cond','med'].forEach((id) => $('#'+id).addEventListener('input', pv));
+  $('#med').addEventListener('change', () => {
+    const defaultGene = { Clopidogrel:'CYP2C19', Omeprazole:'CYP2C19', Pantoprazole:'CYP2C19', Codeine:'CYP2D6', Azathioprine:'TPMT', Fluorouracil:'DPYD', Warfarin:'CYP2C9' };
+    state.gene = defaultGene[$('#med').value] || 'CYP2C19';
+    pv();
+  });
+  document.querySelectorAll('[data-profile]').forEach(el => el.addEventListener('input', read)); pv();
   $('#reroll').onclick = () => { f.reference = newRef(); $('#pid').value = f.reference; pv(); };
   $('#sample').onclick = () => { Object.assign(f, { age:52, sex:'male', condition:CONDITIONS[0], medication:'Clopidogrel', profile:{name:'Demo Patient',heightCm:'170',weightKg:'72',bloodGroup:'O+',bloodPressure:'130/85',heartRate:'78',pulseRate:'78/min – Regular',temperatureF:'98.4',spo2:'98',presentIllness:'Angioplasty follow-up',pastHistory:'Hypertension',familyHistory:'Not provided',drugAllergies:'No known drug allergy',currentMedicine:'Not provided'} }); patientStep(); };
   $('#next').onclick = async () => {
@@ -345,6 +351,9 @@ function describeGeno(d) {
 function scaleHtml(active) {
   const P = state.config.phenotypes;
   return `<div class="scale">${P.map(p=>`<i class="${p.name===active?'on':''}"></i>`).join('')}</div><div class="scalel">${P.map(p=>`<span>${p.short}</span>`).join('')}</div>`;
+}
+function resultPhenotypeDisplay(result) {
+  return result.gene === 'CYP2C19' ? scaleHtml(result.phenotype) : '<p style="color:var(--muted);font-size:13px">Gene-specific interpretation. Refer to the stated evidence and limitations; no combined multi-gene medication assessment is implied.</p>';
 }
 function geneticsStep() {
   const c = state.config;
@@ -373,13 +382,12 @@ function geneticsStep() {
     </div>
     <div class="card"><div class="ch"><div class="ci">🔬</div><div><h3>Genotype / diplotype builder</h3><p>Select both reported alleles, or enter the exact laboratory result manually.</p></div></div>
       <div class="grid2" style="grid-template-columns:1fr 1fr;gap:10px">
-        <div><label class="f" for="allele-a">Allele / variant 1</label><select id="allele-a"></select></div>
-        <div><label class="f" for="allele-b">Allele / variant 2</label><select id="allele-b"></select></div>
+        <div><label class="f" for="allele-a">Allele 1</label><select id="allele-a"></select></div>
+        <div><label class="f" for="allele-b">Allele 2</label><select id="allele-b"></select></div>
       </div>
-      <button class="btn light" id="build-diplotype" type="button" style="margin-top:12px">Build genotype / diplotype</button>
-      <label class="f" for="diplotype" style="margin-top:14px">Genotype / diplotype as reported</label>
-      <input id="diplotype" type="text" value="${esc(state.geno)}" placeholder="Example: *1/*2" autocomplete="off" spellcheck="false">
-      <div style="color:var(--muted);font-size:13px;margin-top:8px">Supported alleles / variants: <span id="allele-list"></span></div>
+      <label class="f" for="diplotype" style="margin-top:14px">Constructed diplotype</label>
+      <input id="diplotype" type="text" value="${esc(state.geno)}" placeholder="Select both alleles" autocomplete="off" spellcheck="false" readonly>
+      <div style="color:var(--muted);font-size:13px;margin-top:8px">Supported alleles: <span id="allele-list"></span></div>
       <div id="gdesc" style="color:var(--muted);min-height:24px;margin-top:10px"></div>
     </div>
     <div class="card"><div class="ch"><div class="ci">📈</div><div><h3>Predicted phenotype / activity</h3><p>Preview based on the selected gene's configured reference mapping.</p></div></div>
@@ -417,6 +425,8 @@ function geneticsStep() {
     const html = options.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
     a.innerHTML = html; b.innerHTML = html;
     if (options.length) { a.value = options[0]; b.value = options[0]; }
+    state.geno = options.length ? `${a.value}/${b.value}` : '';
+    input.value = state.geno;
     $('#allele-list').textContent = options.join(', ');
     $('#gene-note').textContent = note[state.gene] || '';
     $('#drug-context').textContent = context[state.gene] || '';
@@ -488,10 +498,11 @@ function geneticsStep() {
     $('#score-note').textContent = score === undefined ? '' : `Activity score: ${score}`;
     $('#s-s').textContent = phenotype || '–';
   };
-  const resetBuilder = () => { fillBuilder(); };
-  geneSelect.onchange = () => { state.gene = geneSelect.value; state.geno = state.gene==='CYP2C19'?'*1/*1':''; input.value=state.geno; resetBuilder(); paint(); };
-  $('#build-diplotype').onclick = () => { state.geno = `${$('#allele-a').value}/${$('#allele-b').value}`; input.value=state.geno; paint(); };
-  input.addEventListener('input', () => { state.geno=input.value; paint(); });
+  const resetBuilder = () => { fillBuilder(); paint(); };
+  const syncDiplotype = () => { state.geno = `${$('#allele-a').value}/${$('#allele-b').value}`; input.value = state.geno; paint(); };
+  geneSelect.onchange = () => { state.gene = geneSelect.value; resetBuilder(); };
+  $('#allele-a').addEventListener('change', syncDiplotype);
+  $('#allele-b').addEventListener('change', syncDiplotype);
   fillBuilder(); paint(); $('#back').onclick = patientStep;
   $('#run').onclick = () => state.geno ? runAnalysis() : ($('#err').textContent='Enter a genotype / diplotype first.');
 
@@ -511,7 +522,7 @@ async function runAnalysis() {
   draw();
   let a;
   try {
-    a = (await api('POST','/api/assessments',{ patientId:state.patient.id, diplotype:state.geno, drug:state.gene === 'CYP2C19' ? state.form.medication : 'Not evaluated', gene:state.gene })).assessment;
+    a = (await api('POST','/api/assessments',{ patientId:state.patient.id, diplotype:state.geno, drug:state.form.medication, gene:state.gene })).assessment;
     S[0].s = 'ok'; S[1].s = 'run'; draw();
   } catch (e) { S[0].s = 'bad'; S[1].s = 'skip'; error = e.message; draw(); $('#back').onclick = geneticsStep; return; }
   try {
@@ -536,7 +547,7 @@ function results() {
   appShell(4, `${warnNote()}
   <div class="res"><div class="card"><div class="ch"><div class="ci">🧬</div><div><h3>Detected genetic profile</h3></div></div>
       <div class="gt"><div class="k">${esc(r.gene)}</div><div class="g">${esc(r.diplotype)}</div><b>${esc(r.phenotype)}</b></div>
-      ${scaleHtml(r.phenotype)}</div>
+      ${resultPhenotypeDisplay(r)}</div>
     <div class="card"><div class="ch"><div class="ci">⇄</div><div><h3>${r.category==='informational'?'Gene interpretation':'Gene–drug interaction'}</h3><p>${esc(r.drug)} · ${esc(r.context||'')} · ${esc(r.evidence.source)} ${esc(r.evidence.version)}</p></div></div>
       <div class="flow"><div class="node"><b>${esc(r.drug)}</b><small>${esc((r.flow||['Drug'])[0])}</small></div><span class="arrow">→</span><div class="node mid"><b>${esc(r.gene)}</b><small>${esc(r.diplotype)}</small></div><span class="arrow">→</span><div class="node"><b>${esc((r.flow||[0,'Metabolites'])[1])}</b><small>${r.category==='informational'?'No drug interaction evaluated':'Cleared or activated by the selected gene'}</small></div></div>
       <span class="badge ${esc(r.category||'standard')}">${r.category==='informational'?'ℹ Genotype-to-phenotype result only':r.category==='alternative'?'⚠ Guideline: alternative therapy suggested':r.category==='adjust'?'ℹ Guideline: dose or monitoring adjustment suggested':'✓ Guideline: standard starting approach'}</span>

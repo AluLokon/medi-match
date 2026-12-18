@@ -360,7 +360,7 @@ if (!response.ok) {
       catch { return send(res, 500, { ok: false, database: 'error' }); }
     }
     if (p === '/api/config' && req.method === 'GET') {
-      return send(res, 200, { alleles: pgx.SUPPORTED_ALLELES, alleleFunctions: pgx.ALLELE_FUNCTION, genotypes: pgx.GENOTYPES, phenotypes: pgx.PHENOTYPES, medications: pgx.MEDICATIONS, genes: ['CYP2C19', ...Object.keys(pgx.EXTRA_GENES)], extraGenes: pgx.EXTRA_GENES, aiAvailable: aiAvailable() });
+      return send(res, 200, { alleles: pgx.SUPPORTED_ALLELES, alleleFunctions: pgx.ALLELE_FUNCTION, genotypes: pgx.GENOTYPES, phenotypes: pgx.PHENOTYPES, medications: pgx.MEDICATIONS, conditions: pgx.CONDITIONS, genes: ['CYP2C19', ...Object.keys(pgx.EXTRA_GENES)], extraGenes: pgx.EXTRA_GENES, aiAvailable: aiAvailable() });
     }
 
     // --- separate Super Admin authentication and audited administration APIs ---
@@ -614,6 +614,7 @@ if (!response.ok) {
       if (!Number.isInteger(age) || age < 0 || age > 120) return { error: 'Age must be a whole number from 0 to 120.' };
       if (!['female', 'male', 'other'].includes(b.sex)) return { error: 'Select a sex.' };
       if (condition.length > 120) return { error: 'Condition is too long (max 120 characters).' };
+      if (condition && !pgx.CONDITIONS.includes(condition)) return { error: 'Select one of the approved medical conditions.' };
       const source = b.profile && typeof b.profile === 'object' && !Array.isArray(b.profile) ? b.profile : {};
       const allowed = ['name','heightCm','weightKg','bloodGroup','bloodPressure','heartRate','pulseRate','temperatureF','spo2','livingWith','healthInsurance','chiefComplaint','presentIllness','pastHistory','familyHistory','drugAllergies','tobaccoUse','alcoholUse','caffeine','cyp2c19','cyp2c9','cyp2d6','currentMedicine'];
       const profile = {};

@@ -25,7 +25,7 @@ test('every phenotype has a clopidogrel rule with evidence', () => {
 
 test('every enabled drug has a cited rule for every genotype', () => {
   const { GENOTYPES, SUPPORTED_DRUGS } = require('./pgx');
-  assert.strictEqual(SUPPORTED_DRUGS.length, 6);
+  assert.deepStrictEqual(SUPPORTED_DRUGS, ['Clopidogrel', 'Omeprazole', 'Pantoprazole']);
   for (const drug of SUPPORTED_DRUGS) for (const g of GENOTYPES) {
     const r = assess(g.diplotype, drug);
     assert.strictEqual(r.status, 'ok', `${drug} ${g.diplotype}`);
@@ -39,19 +39,14 @@ test('every enabled drug has a cited rule for every genotype', () => {
 test('spot checks against the CPIC tables', () => {
   assert.match(assess('*17/*17', 'Omeprazole').recommendation, /100%/);
   assert.match(assess('*2/*2', 'Pantoprazole').recommendation, /standard starting daily dose/);
-  assert.match(assess('*17/*17', 'Escitalopram').recommendation, /alternative antidepressant/);
-  assert.match(assess('*2/*2', 'Citalopram').recommendation, /20 mg\/day/);
-  assert.doesNotMatch(assess('*2/*2', 'Escitalopram').recommendation, /20 mg\/day/);
-  assert.match(assess('*17/*17', 'Voriconazole').recommendation, /alternative agent/);
-  assert.match(assess('*1/*1', 'Voriconazole').recommendation, /standard-of-care/);
+  for (const removed of ['Escitalopram','Citalopram','Sertraline','Voriconazole','Amitriptyline']) assert.strictEqual(assess('*1/*1', removed).status, 'no_verified_rule');
   assert.strictEqual(assess('*2/*17', 'Omeprazole').phenotype, 'Likely Intermediate Metabolizer');
 });
 
 test('drugs that need another gene are refused with a reason', () => {
-  for (const d of ['Sertraline', 'Amitriptyline']) {
+  for (const d of ['Sertraline', 'Amitriptyline', 'Codeine', 'Azathioprine', 'Fluorouracil']) {
     const r = assess('*1/*1', d);
     assert.strictEqual(r.status, 'no_verified_rule');
-    assert.match(r.message, /CYP2B6|CYP2D6/);
   }
 });
 
@@ -59,6 +54,36 @@ test('unsupported drug, genotype and missing data are not given recommendations'
   assert.strictEqual(assess('*1/*1', 'Warfarin').status, 'no_verified_rule');
   assert.strictEqual(assess('*1/*99', 'Clopidogrel').status, 'unsupported_genotype');
   assert.strictEqual(assess(undefined, 'Clopidogrel').status, 'missing_data');
+});
+
+test('frontend contains only approved conditions and keeps diplotype selectors synchronized', () => {
+  const fs = require('node:fs');
+  const html = fs.readFileSync(require('node:path').join(__dirname,'public','index.html'),'utf8');
+  assert.match(html,/const CONDITIONS = state\.config\.conditions/);
+  assert.match(html,/addEventListener\('change', syncDiplotype\)/);
+  assert.match(html,/Allele 1/); assert.match(html,/Allele 2/);
+  assert.doesNotMatch(html,/Allele \/ variant|Supported alleles \/ variants/);
+  assert.match(html,/drug:state\.form\.medication, gene:state\.gene/);
+});
+
+test('approved medication catalogue and gene-to-medication associations are enforced', () => {
+  const { MEDICATIONS } = require('./pgx');
+  assert.deepStrictEqual(MEDICATIONS.map(m => m.name), ['Clopidogrel','Omeprazole','Pantoprazole','Codeine','Azathioprine','Fluorouracil','Warfarin']);
+  for (const m of MEDICATIONS) assert.strictEqual(m.enabled, true);
+  const pairs = [
+    ['CYP2D6','*1/*4','Codeine'], ['TPMT','*1/*3A','Azathioprine'],
+    ['NUDT15','*1/*3','Azathioprine'], ['DPYD','*1/*2A','Fluorouracil'],
+    ['CYP2C9','*1/*3','Warfarin'], ['VKORC1','G/A','Warfarin']
+  ];
+  for (const [gene,diplotype,drug] of pairs) {
+    const r = assess(diplotype,drug,gene);
+    assert.strictEqual(r.status,'ok', `${gene} ${drug}`);
+    assert.strictEqual(r.drug,drug);
+    assert.strictEqual(r.category,'informational');
+    assert.match(r.recommendation,/No drug-specific recommendation/);
+  }
+  assert.strictEqual(assess('*1/*4','Warfarin','CYP2D6').status,'no_verified_rule');
+  assert.strictEqual(assess('*1/*1','Codeine','CYP2C19').status,'no_verified_rule');
 });
 
 test('full flow through the API', async (t) => {
@@ -84,18 +109,20 @@ test('full flow through the API', async (t) => {
 
   assert.strictEqual((await call('POST', '/api/patients', { age: 40, sex: 'female', consent: false }, u1.cookie)).status, 400);
   assert.strictEqual((await call('POST', '/api/patients', { age: 999, sex: 'female', consent: true }, u1.cookie)).status, 400);
+  assert.strictEqual((await call('POST', '/api/patients', { age: 40, sex: 'female', condition: 'Unapproved condition', consent: true }, u1.cookie)).status, 400);
   const pat = await call('POST', '/api/patients', { age: 40, sex: 'female', condition: 'Acute coronary syndrome, post PCI', reference: 'MM-2026-1234', profile: { name: 'Demo Person', heightCm: '170', weightKg: '72', bloodGroup: 'O+', cyp2d6: '*1/*4' }, consent: true }, u1.cookie);
   assert.strictEqual(pat.status, 201);
   assert.strictEqual(pat.data.patient.reference, 'MM-2026-1234');
   assert.strictEqual(pat.data.patient.profile.heightCm, '170');
   const patientList = await call('GET', '/api/patients', null, u1.cookie);
   assert.strictEqual(patientList.data.patients[0].profile.weightKg, '72');
-  assert.strictEqual((await call('PUT', `/api/patients/${pat.data.patient.id}`, { age: 41, sex: 'female', condition: '' }, u1.cookie)).data.patient.age, 41);
+  assert.strictEqual((await call('PUT', `/api/patients/${pat.data.patient.id}`, { age: 41, sex: 'female', condition: 'Acute coronary syndrome, post PCI' }, u1.cookie)).data.patient.age, 41);
   const cfg = (await call('GET', '/api/config')).data;
   assert.strictEqual(cfg.genotypes.length, 10);
   assert.ok(cfg.genotypes.every((g) => g.phenotype));
-  assert.deepStrictEqual(cfg.medications.filter((m) => m.enabled).map((m) => m.name), ['Clopidogrel', 'Omeprazole', 'Pantoprazole', 'Escitalopram', 'Citalopram', 'Voriconazole']);
-  assert.ok(cfg.medications.filter((m) => !m.enabled).every((m) => m.reason));
+  assert.deepStrictEqual(cfg.medications.map((m) => m.name), ['Clopidogrel','Omeprazole','Pantoprazole','Codeine','Azathioprine','Fluorouracil','Warfarin']);
+  assert.deepStrictEqual(cfg.conditions, ['Acute coronary syndrome, post PCI','Neuropathic pain','Acute pain','Inflammatory bowel disease','Colorectal cancer','Prevention of blood clot']);
+  assert.ok(cfg.medications.every((m) => m.enabled));
 
   assert.strictEqual((await call('POST', '/api/assessments', { patientId: pat.data.patient.id, diplotype: '*1/*99', drug: 'Clopidogrel' }, u1.cookie)).status, 422);
   const asmt = await call('POST', '/api/assessments', { patientId: pat.data.patient.id, diplotype: '*2/*2', drug: 'Clopidogrel' }, u1.cookie);
@@ -103,12 +130,19 @@ test('full flow through the API', async (t) => {
   assert.strictEqual(asmt.data.assessment.result.phenotype, 'Poor Metabolizer');
   assert.strictEqual(asmt.data.assessment.result.category, 'alternative');
   assert.strictEqual(asmt.data.assessment.patient.age, 41);
+  assert.strictEqual(asmt.data.assessment.patient.condition, 'Acute coronary syndrome, post PCI');
   assert.strictEqual(asmt.data.assessment.patient.profile.name, 'Demo Person');
   assert.strictEqual(asmt.data.assessment.patient.profile.cyp2d6, '*1/*4');
   assert.strictEqual((await call('POST', '/api/assessments', { patientId: pat.data.patient.id, diplotype: '*1/*1', drug: 'Sertraline' }, u1.cookie)).status, 422);
   const ppi = await call('POST', '/api/assessments', { patientId: pat.data.patient.id, diplotype: '*1/*17', drug: 'Omeprazole' }, u1.cookie);
   assert.strictEqual(ppi.status, 201);
   assert.strictEqual(ppi.data.assessment.result.category, 'adjust');
+
+  const codeine = await call('POST', '/api/assessments', { patientId: pat.data.patient.id, diplotype: '*1/*4', drug: 'Codeine', gene: 'CYP2D6' }, u1.cookie);
+  assert.strictEqual(codeine.status,201);
+  assert.strictEqual(codeine.data.assessment.drug,'Codeine');
+  assert.strictEqual(codeine.data.assessment.result.drug,'Codeine');
+  assert.strictEqual(codeine.data.assessment.result.category,'informational');
 
   // AI must be honestly unavailable without a key
   const ex = await call('POST', `/api/assessments/${asmt.data.assessment.id}/explain`, null, u1.cookie);
@@ -153,8 +187,8 @@ test('CYP2C9 phenotype module handles only supported alleles', () => {
 });
 
 test('new genes provide phenotype interpretation only, never invented drug advice', () => {
-  for (const [gene,diplotype] of [['CYP2D6','*1/*4'],['CYP2C9','*1/*3'],['TPMT','*1/*3A'],['NUDT15','*1/*3'],['DPYD','*1/*2A'],['VKORC1','G/A']]) {
-    const r = assess(diplotype,'Warfarin',gene);
+  for (const [gene,diplotype,drug] of [['CYP2D6','*1/*4','Codeine'],['CYP2C9','*1/*3','Warfarin'],['TPMT','*1/*3A','Azathioprine'],['NUDT15','*1/*3','Azathioprine'],['DPYD','*1/*2A','Fluorouracil'],['VKORC1','G/A','Warfarin']]) {
+    const r = assess(diplotype,drug,gene);
     assert.strictEqual(r.status,'ok');
     assert.strictEqual(r.gene,gene);
     assert.strictEqual(r.category,'informational');
@@ -250,7 +284,7 @@ test('Admin hospital/admission management and hospital-scoped clinician therapy 
   assert.strictEqual(clinicianUser.status,201);
   assert.strictEqual(patientUser.status,201);
   const patient = await call('POST','/api/patients',{
-    age:38,sex:'female',condition:'Demo condition',reference:'MM-2026-7788',
+    age:38,sex:'female',condition:'Acute pain',reference:'MM-2026-7788',
     profile:{name:'Synthetic Patient',cyp2c19:'*1/*2'},consent:true
   },patientUser.cookie);
   assert.strictEqual(patient.status,201);

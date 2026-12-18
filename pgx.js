@@ -4,6 +4,8 @@
 // Educational prototype. Not for clinical use. A pharmacist should compare the rules with the
 // guideline tables before any real-world use.
 
+const CONDITIONS = ['Acute coronary syndrome, post PCI','Neuropathic pain','Acute pain','Inflammatory bowel disease','Colorectal cancer','Prevention of blood clot'];
+
 const ALLELE_FUNCTION = { '*1': 'normal', '*2': 'none', '*3': 'none', '*17': 'increased', '*9': 'decreased', '*12': 'uncertain', '*14': 'uncertain' };
 const SUPPORTED_ALLELES = Object.keys(ALLELE_FUNCTION);
 
@@ -135,12 +137,23 @@ const PHENOTYPES = [
 const GENOTYPES = ['*1/*1','*1/*17','*17/*17','*1/*2','*1/*3','*2/*17','*3/*17','*2/*2','*2/*3','*3/*3']
   .map((d) => ({ diplotype: d, phenotype: phenotypeForDiplotype(d) }));
 
-const MEDICATIONS = ['clopidogrel','omeprazole','pantoprazole','escitalopram','citalopram','sertraline','voriconazole','amitriptyline'].map((k) => {
-  if (DRUGS[k]) return { name: DRUGS[k].name, detail: DRUGS[k].detail, enabled: true };
-  const n = k[0].toUpperCase() + k.slice(1);
-  return { name: n, detail: k === 'sertraline' ? 'SSRI antidepressant' : 'Tricyclic antidepressant', enabled: false, reason: UNSUPPORTED_REASON[k] };
-});
-const SUPPORTED_DRUGS = Object.values(DRUGS).map((d) => d.name);
+// Only these seven medications are offered by the current assessment workflow.
+// For the four multi-gene/other-gene contexts, this prototype reports phenotype only;
+// it deliberately does not create medication-specific recommendations or doses.
+const MEDICATIONS = [
+  { name:'Clopidogrel', detail:'Antiplatelet · CYP2C19', enabled:true },
+  { name:'Omeprazole', detail:'Proton pump inhibitor · CYP2C19', enabled:true },
+  { name:'Pantoprazole', detail:'Proton pump inhibitor · CYP2C19', enabled:true },
+  { name:'Codeine', detail:'Opioid analgesic · CYP2D6 phenotype only', enabled:true },
+  { name:'Azathioprine', detail:'Thiopurine · TPMT / NUDT15 phenotype only', enabled:true },
+  { name:'Fluorouracil', detail:'Fluoropyrimidine · DPYD activity only', enabled:true },
+  { name:'Warfarin', detail:'Anticoagulant · CYP2C9 / VKORC1 markers only', enabled:true },
+];
+const SUPPORTED_DRUGS = ['Clopidogrel','Omeprazole','Pantoprazole'];
+const GENE_MEDICATIONS = {
+  CYP2D6:['Codeine'], TPMT:['Azathioprine'], NUDT15:['Azathioprine'],
+  DPYD:['Fluorouracil'], CYP2C9:['Warfarin'], VKORC1:['Warfarin']
+};
 
 
 // Expanded educational genotype modules. These are phenotype/activity interpretations only;
@@ -148,22 +161,22 @@ const SUPPORTED_DRUGS = Object.values(DRUGS).map((d) => d.name);
 const EXTRA_GENES = {
   CYP2D6: {
     alleleActivity: { '*1':1, '*2':1, '*35':1, '*3':0, '*4':0, '*5':0, '*6':0, '*40':0, '*9':0.5, '*10':0.25, '*17':0.5, '*29':0.5, '*41':0.5 },
-    evidence: { source:'CPIC', guideline:'CPIC CYP2D6 phenotype translation (2023)', version:'2023', url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC10564324', citation:'Bousman CA et al. Clin Pharmacol Ther. 2023;114(1):51-68.' },
+    evidence: { source:'CPIC', guideline:'CYP2D6, OPRM1, and COMT Genotypes and Select Opioid Therapy', version:'2021', url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC8249478/', citation:'Crews KR et al. Clin Pharmacol Ther. 2021;110(4):888-896. doi:10.1002/cpt.2149.' },
     note:'Function: CYP2D6 converts codeine into morphine. Activity score: poor = 0; intermediate = >0 and <1.25; normal = 1.25–2.25; ultrarapid = >2.25. Copy number, hybrid alleles, phasing and structural variants require validated laboratory characterization.'
   },
   CYP2C9: {
     alleleActivity: { '*1':1, '*2':0.5, '*3':0, '*5':0.5, '*6':0, '*8':0.5, '*11':0.5 },
-    evidence: { source:'CPIC', guideline:'CPIC CYP2C9 and NSAID guideline', version:'2020', url:'https://doi.org/10.1002/cpt.1830', citation:'Theken KN et al. Clin Pharmacol Ther. 2020.' },
+    evidence: { source:'CPIC', guideline:'Pharmacogenetics-Guided Warfarin Dosing: 2017 Update', version:'2017', url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC5546947/', citation:'Johnson JA et al. Clin Pharmacol Ther. 2017;102(3):397-404.' },
     note:'Function: CYP2C9 metabolizes warfarin and other medicines. Selected decreased/no-function alleles are included; phenotype translation is guideline- and substrate-specific. No warfarin or NSAID dose is calculated.'
   },
   TPMT: {
     alleleFunction: { '*1':'normal', '*2':'none', '*3A':'none', '*3B':'none', '*3C':'none', '*4':'none', '*8':'decreased', '*9':'uncertain', '*12':'uncertain' },
-    evidence: { source:'CPIC', guideline:'CPIC Thiopurine Dosing Based on TPMT and NUDT15 Genotypes: 2025 Update', version:'2025', url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC12997511/', citation:'CPIC thiopurine guideline, 2025 update.' },
+    evidence: { source:'CPIC', guideline:'CPIC Thiopurine Dosing Based on TPMT and NUDT15 Genotypes: 2025 Update', version:'2025', url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC12997511/', citation:'Maillard M et al. Clin Pharmacol Ther. 2026;119(4):916-927. doi:10.1002/cpt.70209.' },
     note:'Function: TPMT metabolizes thiopurine medicines. Reduced TPMT function can increase thiopurine-related toxicity risk. Phenotype categories follow the 2025 CPIC genotype table; no thiopurine dose is generated.'
   },
   NUDT15: {
     alleleFunction: { '*1':'normal', '*3':'none', '*5':'decreased', '*12':'uncertain', '*15':'uncertain', '*21':'uncertain' },
-    evidence: { source:'CPIC', guideline:'CPIC Thiopurine Dosing Based on TPMT and NUDT15 Genotypes: 2025 Update', version:'2025', url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC12997511/', citation:'CPIC thiopurine guideline, 2025 update.' },
+    evidence: { source:'CPIC', guideline:'CPIC Thiopurine Dosing Based on TPMT and NUDT15 Genotypes: 2025 Update', version:'2025', url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC12997511/', citation:'Maillard M et al. Clin Pharmacol Ther. 2026;119(4):916-927. doi:10.1002/cpt.70209.' },
     note:'Function: NUDT15 helps control the effects of thiopurine metabolites. Reduced function can increase toxicity risk. Phenotype categories follow the 2025 CPIC genotype table; the older *2 label is not used as a separate allele.'
   },
   DPYD: {
@@ -254,10 +267,16 @@ function assessGene(gene, diplotype, drug) {
   if (!result) return { status:'unsupported_genotype', message:`${gene} genotype is incomplete or not in this prototype's supported reference set.` };
   if (result.status === 'indeterminate') return { status:'indeterminate', message:result.message };
   const evidence = EXTRA_GENES[gene].evidence;
-  const contextByGene = { CYP2D6:'Codeine · acute pain (phenotype interpretation only)', CYP2C9:'Warfarin · with VKORC1 context; no dose calculation', TPMT:'Azathioprine / thiopurines · IBD and selected autoimmune conditions', NUDT15:'Azathioprine / thiopurines · IBD and selected autoimmune conditions', DPYD:'Fluorouracil (5-FU) · oncology', VKORC1:'Warfarin · genotype sensitivity marker' };
+  const contextByGene = { CYP2D6:'Codeine · CYP2D6 phenotype interpretation only; no opioid recommendation', CYP2C9:'Warfarin · CYP2C9 contribution only; VKORC1 and clinical variables are also required; no dose calculation', TPMT:'Azathioprine · TPMT phenotype only; NUDT15 must also be assessed', NUDT15:'Azathioprine · NUDT15 phenotype only; TPMT must also be assessed', DPYD:'Fluorouracil (5-FU) · DPYD activity interpretation only', VKORC1:'Warfarin · VKORC1 sensitivity marker only; CYP2C9 and clinical variables are also required' };
+  const requestedDrug = String(drug || '').trim();
+  const allowed = GENE_MEDICATIONS[gene] || [];
+  if (!requestedDrug || !allowed.some((name) => name.toLowerCase() === requestedDrug.toLowerCase())) {
+    return { status:'no_verified_rule', message:`${gene} is not configured for ${requestedDrug || 'the selected medication'}. Select the gene associated with the medication. No recommendation is generated.` };
+  }
+  const medicationName = allowed.find((name) => name.toLowerCase() === requestedDrug.toLowerCase());
   return {
     status:'ok', gene, diplotype:result.diplotype, phenotype:result.phenotype,
-    activityScore:result.activityScore ?? null, drug:String(drug || contextByGene[gene] || 'Not evaluated'),
+    activityScore:result.activityScore ?? null, drug:medicationName,
     recommendation:'No drug-specific recommendation or dosing instruction is provided. This is an educational genotype/phenotype interpretation only.',
     strength:'Not assessed', category:'informational', context:contextByGene[gene] || 'Genotype-to-phenotype interpretation only', flow:['Genetic result','Educational phenotype / activity'],
     implication:EXTRA_GENES[gene].note, evidence,
@@ -284,6 +303,9 @@ function assess(diplotype, drug, gene = 'CYP2C19') {
     return { status:'indeterminate', message:`${phenotype} is not mapped to a drug-specific rule in this prototype. No recommendation is generated.` };
   }
   const key = String(drug).toLowerCase();
+  if (!SUPPORTED_DRUGS.some((name) => name.toLowerCase() === key)) {
+    return { status:'no_verified_rule', message:`No enabled verified CYP2C19 rule is configured for ${drug}. No recommendation is shown.` };
+  }
   const d = DRUGS[key];
   if (!d) {
     const why = UNSUPPORTED_REASON[key] ? ` ${UNSUPPORTED_REASON[key]}` : '';
@@ -299,4 +321,4 @@ function assess(diplotype, drug, gene = 'CYP2C19') {
   };
 }
 
-module.exports = { assess, EXTRA_GENES, extraGenePhenotype, phenotypeForDiplotype, parseDiplotype, SUPPORTED_ALLELES, SUPPORTED_DRUGS, ALLELE_FUNCTION, PHENOTYPES, GENOTYPES, MEDICATIONS, DRUGS };
+module.exports = { assess, EXTRA_GENES, extraGenePhenotype, phenotypeForDiplotype, parseDiplotype, SUPPORTED_ALLELES, SUPPORTED_DRUGS, ALLELE_FUNCTION, PHENOTYPES, GENOTYPES, MEDICATIONS, DRUGS, CONDITIONS };
